@@ -1806,7 +1806,9 @@ fn references(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Table of Contents", None, app, |ui, app| {
         menu_button(ui, app, "toc", Some("Table of\nContents"), "Table of Contents", true, "references.toc", |ui, app| {
             mi(ui, app, "Automatic Table 1 (3 levels)", "references.toc", json!({"levels": 3}));
-            mi(ui, app, "Automatic Table 2 (2 levels)", "references.toc", json!({"levels": 2, "title": "Table of Contents"}));
+            // Word's Japanese edition titles both automatic tables 目次
+            let title = app.session.localized("Table of Contents", "目次");
+            mi(ui, app, "Automatic Table 2 (2 levels)", "references.toc", json!({"levels": 2, "title": title}));
             ui.separator();
             mi(ui, app, "Custom Table of Contents…", "ui.dialog", json!({"name": "toc"}));
             mi(ui, app, "Remove Table of Contents", "references.removeToc", json!({}));

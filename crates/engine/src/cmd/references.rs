@@ -479,7 +479,7 @@ fn insert_toc(s: &mut Session, v: &Value) -> CmdResult {
         }
         None => delete_selection(s)?,
     };
-    let title = p::str(v, "title").unwrap_or("Contents").to_string();
+    let title = p::str(v, "title").unwrap_or(s.localized("Contents", "目次")).to_string();
     if at.story != StoryRef::Body || at.path.depth() > 0 {
         return Err(CmdError::Failed("a table of contents goes in the main text".into()));
     }
@@ -813,8 +813,9 @@ pub const CHAPTER_SEPARATORS: [&str; 5] = ["-", ".", ":", "\u{2014}", "\u{2013}"
 /// a chapter number (`STYLEREF n \s` and a separator) and a `SEQ label \* format \s n` number
 /// (ECMA-376 §17.16.5.56, §17.16.5.59).
 fn caption(s: &mut Session, v: &Value) -> CmdResult {
-    let label: String = p::str(v, "label").unwrap_or("Figure").chars().filter(|c| !matches!(c, '"' | '\\') && !c.is_control()).take(40).collect();
-    let label = if label.trim().is_empty() { "Figure".to_string() } else { label.trim().to_string() };
+    let fallback = s.localized("Figure", "図");
+    let label: String = p::str(v, "label").unwrap_or(fallback).chars().filter(|c| !matches!(c, '"' | '\\') && !c.is_control()).take(40).collect();
+    let label = if label.trim().is_empty() { fallback.to_string() } else { label.trim().to_string() };
     // SEQ identifiers are one word: Word joins a multi-word label with underscores.
     let ident = label.split_whitespace().collect::<Vec<_>>().join("_");
     let text = p::str(v, "text").unwrap_or("").to_string();

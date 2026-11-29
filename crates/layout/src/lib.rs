@@ -4479,8 +4479,11 @@ fn headers_footers(ctx: &mut Ctx, pages: &mut [Page], sections: &[(usize, &Secti
             if sect.title_page && first_of_section.contains(&i) {
                 return set.first;
             }
+            // Word draws an even page from the even header alone: with Different Odd & Even on
+            // and no even one, even pages have none (they don't fall back to the default, which
+            // is the odd pages' header).
             if even_odd && page.number % 2 == 0 {
-                return set.even.or(set.default);
+                return set.even;
             }
             set.default
         };

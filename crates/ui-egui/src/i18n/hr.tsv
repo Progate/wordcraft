@@ -2699,3 +2699,48 @@ preview	Title	Naslov
 	Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.	Upišite veličinu u bilo kojoj jedinici, npr. 5 cm ili 300 px. Druga se strana prilagođava pa slika zadržava svoje proporcije.
 
 	Import…	Uvezi…
+
+# References › Cross-reference choices and source types (Progate fork)
+	Above/below	Iznad/ispod
+	Bookmark text	Tekst knjižne oznake
+	Entire caption	Cijeli opis
+	Journal article	Članak u časopisu
+	Nothing of this type in the document.	U dokumentu nema ničega ove vrste.
+	Only label and number	Samo oznaka i broj
+	Page number	Broj stranice
+
+# Recovery, bookmarks, picture colour presets and other strings the Japanese catalog gained (Progate fork)
+	Restore opens an unsaved copy. Your original file stays unchanged.	Vraćanje otvara nespremljenu kopiju. Izvorna datoteka ostaje nepromijenjena.
+	Recovery is disabled while this document has a password.	Oporavak je onemogućen dok dokument ima lozinku.
+	Local recovery is unavailable or still loading.	Lokalni oporavak nije dostupan ili se još učitava.
+	No recovery copies.	Nema kopija za oporavak.
+	Recovery copy	Kopija za oporavak
+	Restore	Vrati
+	Discard…	Odbaci…
+	Continue without restoring	Nastavi bez vraćanja
+	Current Document	Trenutačni dokument
+	{language} (dictionary unreadable)	{language} (rječnik nije čitljiv)
+	The spelling dictionary for {language} couldn't be read, so it isn't checked. File: {file}. Reason: {reason}	Pravopisni rječnik za {language} nije se mogao pročitati pa se ne provjerava. Datoteka: {file}. Razlog: {reason}
+	select a picture first	najprije odaberite sliku
+	Crop on the page works on unturned pictures: set Rotation to 0° first, or use the crop boxes	Obrezivanje na stranici radi na neokrenutim slikama: najprije postavite zakretanje na 0° ili upotrijebite okvire za obrezivanje
+	Select a place in this document:	Odaberite mjesto u ovom dokumentu:
+	Top of the Document	Vrh dokumenta
+	Bookmarks	Knjižne oznake
+	Discard the recovery copy of {name}?	Odbaciti kopiju za oporavak dokumenta {name}?
+	This cannot be undone. Your original file stays unchanged.	Ovo se ne može poništiti. Izvorna datoteka ostaje nepromijenjena.
+	Discard	Odbaci
+	The number must be a divisor of {max}.	Broj mora biti djelitelj broja {max}.
+	Automatically add words to list (First Letter)	Automatski dodaj riječi na popis (prvo slovo)
+	Automatically add words to list (INitial CAps)	Automatski dodaj riječi na popis (DVa velika)
+	No new sources in that file	Nema novih izvora u toj datoteci
+	Imported 1 source	Uvezen je 1 izvor
+	Imported {n} sources	Uvezeni izvori: {n}
+	Couldn't save {name}, so it is still open and nothing was lost: {error}	Dokument {name} nije se mogao spremiti pa je još otvoren i ništa nije izgubljeno: {error}
+	{language}: {file} (unreadable: {reason})	{language}: {file} (nečitljivo: {reason})
+	Scale to paper size	Prilagodi veličini papira
+	Sharpen	Izoštri
+	Soften	Omekšaj
+	Sepia	Sepija
+	Washout	Izblijedi
+	Border	Obrub
+	Open a document first	Najprije otvorite dokument

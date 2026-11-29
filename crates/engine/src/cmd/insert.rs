@@ -1005,6 +1005,8 @@ mod tests {
         let even = s.run("insert.editHeader", &json!({"page": 1})).unwrap()["story"].as_u64().unwrap() as u32;
         s.run("text.insert", &json!({"text": "Even"})).unwrap();
         assert_eq!(s.doc.last_section.headers.even, Some(even));
+        assert_ne!(Some(even), s.doc.last_section.headers.default, "page 2 gets an even header of its own");
+        assert_eq!(s.layout().pages[1].header_story, Some(even));
         // A page that shows a header edits that one; a junk page is an error, not a panic.
         assert_eq!(s.run("insert.editHeader", &json!({"page": 0})).unwrap()["story"].as_u64(), Some(first as u64));
         assert!(s.run("insert.editHeader", &json!({"page": 99})).is_err());
@@ -1109,10 +1111,17 @@ mod tests {
         s.run("insert.closeHeader", &json!({})).unwrap();
         assert!(s.layout().pages.iter().all(|p| p.header_story == Some(id)), "every page shows it");
         assert_eq!(s.doc.sections()[0].1.headers.default, Some(id));
+        // Different Odd & Even: as in Word, the even page has no header until it gets an even one,
+        // and editing it there makes that even header (in the first section, linked onward).
         s.run("layout.differentOddEven", &json!({"value": true})).unwrap();
-        assert_eq!(s.layout().pages[1].header_story, Some(id));
-        assert_eq!(s.run("insert.editHeader", &json!({"page": 1})).unwrap()["story"].as_u64(), Some(id as u64));
-        assert_eq!(s.doc.sections()[0].1.headers.even, None, "nothing made");
+        assert_eq!(s.layout().pages[1].header_story, None);
+        assert_eq!(s.layout().pages[0].header_story, Some(id));
+        let even = s.run("insert.editHeader", &json!({"page": 1})).unwrap()["story"].as_u64().unwrap() as u32;
+        assert_ne!(even, id);
+        assert_eq!(s.doc.sections()[0].1.headers.even, Some(even));
+        let foot = s.run("insert.editFooter", &json!({"page": 1})).unwrap()["story"].as_u64().unwrap() as u32;
+        assert_eq!(s.doc.sections()[0].1.footers.even, Some(foot));
+        assert_eq!(s.doc.sections()[0].1.footers.default, None, "the odd pages' footer stays as it was");
     }
 
     #[test]

@@ -2739,3 +2739,48 @@ template	Letter	Thư
 	Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.	Nhập kích thước theo đơn vị bất kỳ, ví dụ 5 cm hoặc 300 px. Cạnh còn lại thay đổi theo, nên ảnh giữ nguyên tỷ lệ.
 
 	Import…	Nhập…
+
+# References › Cross-reference choices and source types (Progate fork)
+	Above/below	Trên/dưới
+	Bookmark text	Văn bản dấu trang
+	Entire caption	Toàn bộ chú thích
+	Journal article	Bài báo tạp chí
+	Nothing of this type in the document.	Không có mục nào thuộc loại này trong tài liệu.
+	Only label and number	Chỉ nhãn và số
+	Page number	Số trang
+
+# Recovery, bookmarks, picture colour presets and other strings the Japanese catalog gained (Progate fork)
+	Restore opens an unsaved copy. Your original file stays unchanged.	Khôi phục sẽ mở một bản sao chưa lưu. Tệp gốc của bạn không thay đổi.
+	Recovery is disabled while this document has a password.	Tính năng khôi phục bị tắt khi tài liệu này có mật khẩu.
+	Local recovery is unavailable or still loading.	Khôi phục cục bộ không khả dụng hoặc vẫn đang tải.
+	No recovery copies.	Không có bản sao khôi phục.
+	Recovery copy	Bản sao khôi phục
+	Restore	Khôi phục
+	Discard…	Hủy bỏ…
+	Continue without restoring	Tiếp tục mà không khôi phục
+	Current Document	Tài liệu hiện tại
+	{language} (dictionary unreadable)	{language} (không đọc được từ điển)
+	The spelling dictionary for {language} couldn't be read, so it isn't checked. File: {file}. Reason: {reason}	Không đọc được từ điển chính tả cho {language} nên không kiểm tra. Tệp: {file}. Lý do: {reason}
+	select a picture first	hãy chọn một ảnh trước
+	Crop on the page works on unturned pictures: set Rotation to 0° first, or use the crop boxes	Cắt trên trang chỉ dùng cho ảnh không xoay: hãy đặt Xoay về 0° trước, hoặc dùng các ô cắt
+	Select a place in this document:	Chọn một vị trí trong tài liệu này:
+	Top of the Document	Đầu tài liệu
+	Bookmarks	Dấu trang
+	Discard the recovery copy of {name}?	Hủy bỏ bản sao khôi phục của {name}?
+	This cannot be undone. Your original file stays unchanged.	Không thể hoàn tác. Tệp gốc của bạn không thay đổi.
+	Discard	Hủy bỏ
+	The number must be a divisor of {max}.	Số phải là ước của {max}.
+	Automatically add words to list (First Letter)	Tự động thêm từ vào danh sách (Chữ cái đầu)
+	Automatically add words to list (INitial CAps)	Tự động thêm từ vào danh sách (HAi chữ hoa)
+	No new sources in that file	Không có nguồn mới trong tệp đó
+	Imported 1 source	Đã nhập 1 nguồn
+	Imported {n} sources	Đã nhập {n} nguồn
+	Couldn't save {name}, so it is still open and nothing was lost: {error}	Không lưu được {name}, nên tài liệu vẫn mở và không mất gì: {error}
+	{language}: {file} (unreadable: {reason})	{language}: {file} (không đọc được: {reason})
+	Scale to paper size	Co giãn theo khổ giấy
+	Sharpen	Làm sắc nét
+	Soften	Làm mềm
+	Sepia	Nâu đỏ
+	Washout	Làm nhạt
+	Border	Viền
+	Open a document first	Hãy mở một tài liệu trước

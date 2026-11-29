@@ -307,13 +307,13 @@ pub fn specs() -> Vec<CommandSpec> {
             r#"{"style": "APA|Chicago|GB/T 7714|GOST (name sort)|GOST (title sort)|Harvard (Anglia)|IEEE|ISO 690 (author-date)|ISO 690 (numerical)|MLA|SIST02|Turabian" (Word's style names work too)}"#,
         ),
         CommandSpec::new("references.bibliography", "Bibliography", "References › Citations & Bibliography", |s, v| {
-            let title = p::str(v, "title").unwrap_or(style(&s.bib_style).bib_title).to_string();
+            let title = p::str(v, "title").unwrap_or_else(|| bibliography_title(s)).to_string();
             generated_list(s, "BIBLIOGRAPHY", &title)?;
             sel_result(s)
         })
         .params(r#"{"title"?: string}"#),
         CommandSpec::new("references.tableOfFigures", "Insert Table of Figures", "References › Captions", |s, v| {
-            let label = p::str(v, "label").unwrap_or("Figure").to_string();
+            let label = p::str(v, "label").unwrap_or(s.localized("Figure", "図")).to_string();
             generated_list(s, &format!("TOC \\c \"{label}\""), "")?;
             sel_result(s)
         })
@@ -334,7 +334,8 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"entry"?: string}"#)
         .key(super::non_mac("Alt+Shift+I")),
         CommandSpec::new("references.tableOfAuthorities", "Insert Table of Authorities", "References › Table of Authorities", |s, _| {
-            generated_list(s, "TOA", "Table of Authorities")?;
+            let title = s.localized("Table of Authorities", "引用文献一覧");
+            generated_list(s, "TOA", title)?;
             sel_result(s)
         }),
         CommandSpec::new("references.updateAuthorities", "Update Table", "References › Table of Authorities", |s, _| {
@@ -352,6 +353,17 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .pure(),
     ]
+}
+
+/// The bibliography's heading: the style's (`Bibliography`, `References`, `Works Cited`), or in
+/// Japanese the title Word's Japanese edition gives the same gallery item: 参考文献 for a
+/// bibliography, 引用文献 for references and works cited.
+fn bibliography_title(s: &Session) -> &'static str {
+    match style(&s.bib_style).bib_title {
+        "Bibliography" => s.localized("Bibliography", "参考文献"),
+        t @ ("References" | "Works Cited") => s.localized(t, "引用文献"),
+        t => t,
+    }
 }
 
 fn authors(a: &str) -> Vec<(String, String)> {
@@ -1069,9 +1081,9 @@ pub fn ref_targets(s: &Session, to: &str) -> Vec<(String, Pos)> {
         }
         "figure" | "table" | "equation" => {
             let label = match to {
-                "table" => "Table",
-                "equation" => "Equation",
-                _ => "Figure",
+                "table" => s.localized("Table", "表"),
+                "equation" => s.localized("Equation", "数式"),
+                _ => s.localized("Figure", "図"),
             };
             for path in s.doc.para_paths(StoryRef::Body) {
                 if let Some(p) = s.doc.para(StoryRef::Body, &path)

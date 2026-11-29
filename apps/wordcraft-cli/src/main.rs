@@ -66,6 +66,11 @@ Paper: documents created here, and HTML, Markdown and text files (which give no 
 the system region's paper (A4, or Letter in the US and other Letter regions), read from
 LC_ALL / LC_PAPER / LANG or the platform. Set WORDCRAFT_REGION=en-US (or another tag) for the
 same output on every machine.
+
+Text the CLI writes into documents (a table of contents' title, caption labels, a chart's title
+and series) is in the language the app would show: WORDCRAFT_LANGUAGE, else LC_ALL / LC_MESSAGES /
+LANG. WORDCRAFT_LANGUAGE=ja writes Word's Japanese text (目次, 図 1, グラフ タイトル), as the
+Japanese interface does.
 ";
 
 /// The subcommands, in `USAGE` order; `--help` or `-h` after any of them prints `USAGE` (#968).
@@ -167,7 +172,18 @@ fn positionals<'a>(args: &'a [String], specs: &[OptionSpec]) -> Vec<&'a String> 
 fn session(doc: wordcraft_doc::Document) -> Session {
     let mut s = Session::new(doc);
     s.system_region = system_region();
+    s.text_lang = text_lang(|name| std::env::var(name).ok());
     s
+}
+
+/// The language of text the CLI writes into documents (a table of contents' title, caption
+/// labels, a chart's title), read as the app picks its interface language: `WORDCRAFT_LANGUAGE`,
+/// then the first of `LC_ALL`, `LC_MESSAGES`, `LANG` that is set and not empty. A document built
+/// with `WORDCRAFT_LANGUAGE=ja` matches one made in the Japanese interface (目次, 図 1).
+fn text_lang(get: impl Fn(&str) -> Option<String>) -> String {
+    let tag = ["WORDCRAFT_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|name| get(name).filter(|v| !v.is_empty()));
+    let code = tag.as_deref().and_then(|t| t.split(['_', '-', '.', '@']).next()).unwrap_or("en").to_ascii_lowercase();
+    if code == "c" || code == "posix" { "en".into() } else { code }
 }
 
 /// The system region, read as the app reads it (locale variables, else the platform's locale).
@@ -521,11 +537,11 @@ fn run<S: AsRef<OsStr>>(args: &[S]) -> Result<(), Failure> {
             let mut s = match (from_file, from_template) {
                 (Some(f), _) => open(&f, password.as_deref())?,
                 (None, Some(t)) => {
-                    let mut s = session(wordcraft_doc::Document::new());
+                    let mut s = session(wordcraft_engine::doc::Document::new());
                     s.run("file.new", &json!({"template": t})).map_err(|e| e.to_string())?;
                     s
                 }
-                _ => session(wordcraft_doc::Document::new()),
+                _ => session(wordcraft_engine::doc::Document::new()),
             };
             if let Some(name) = arg_value(&rest, "--author") {
                 set_author(&mut s, &name)?;
@@ -588,7 +604,7 @@ fn run<S: AsRef<OsStr>>(args: &[S]) -> Result<(), Failure> {
         }
         "commands" => {
             validate_options("commands", &rest, COMMANDS_OPTIONS)?;
-            let s = session(wordcraft_doc::Document::new());
+            let s = session(wordcraft_engine::doc::Document::new());
             if rest.iter().any(|a| a == "--json") {
                 let list = serde_json::to_string_pretty(&s.registry.describe()).unwrap_or_default();
                 write_stdout(|o| writeln!(o, "{list}"))
@@ -603,7 +619,7 @@ fn run<S: AsRef<OsStr>>(args: &[S]) -> Result<(), Failure> {
         }
         "parity" => {
             validate_options("parity", &rest, PARITY_OPTIONS)?;
-            let s = session(wordcraft_doc::Document::new());
+            let s = session(wordcraft_engine::doc::Document::new());
             let p = wordcraft_engine::catalog::parity(&s.registry);
             if rest.iter().any(|a| a == "--markdown") {
                 write_stdout(|o| write!(o, "{}", parity_markdown(&p)))
@@ -753,6 +769,27 @@ mod tests {
 
     fn args(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| (*value).into()).collect()
+    }
+
+    #[test]
+    fn the_text_language_follows_the_environment_as_the_app_does() {
+        let env = |vars: &'static [(&'static str, &'static str)]| move |name: &str| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| v.to_string());
+        assert_eq!(text_lang(env(&[("WORDCRAFT_LANGUAGE", "ja")])), "ja");
+        assert_eq!(text_lang(env(&[("LANG", "ja_JP.UTF-8")])), "ja");
+        assert_eq!(text_lang(env(&[("LANG", "C.UTF-8")])), "en");
+        assert_eq!(text_lang(env(&[])), "en");
+        assert_eq!(text_lang(env(&[("WORDCRAFT_LANGUAGE", "en"), ("LANG", "ja_JP.UTF-8")])), "en");
+    }
+
+    #[test]
+    fn japanese_documents_get_word_s_japanese_text() {
+        let mut s = session(wordcraft_engine::doc::Document::new());
+        s.text_lang = "ja".into();
+        s.run("references.toc", &serde_json::json!({})).unwrap();
+        s.run("references.caption", &serde_json::json!({"text": "窯"})).unwrap();
+        let text = s.doc.plain_text(wordcraft_engine::doc::StoryRef::Body);
+        assert!(text.contains("目次"), "{text}");
+        assert!(text.contains("図"), "{text}");
     }
 
     #[test]

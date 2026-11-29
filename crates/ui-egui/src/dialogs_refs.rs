@@ -203,8 +203,13 @@ fn sample(ui: &mut Ui, lines: &[(usize, String, String)], right: bool, leader: O
 // ---------------------------------------------------------------------------------------------
 // Caption
 
-/// Labels every document has.
-const BUILT_IN_LABELS: [&str; 3] = ["Equation", "Figure", "Table"];
+/// Labels every document has, in the words captions are written with: Word's Japanese edition
+/// writes 数式・図・表 (`SEQ 図`), so with the Japanese interface the labels are those
+/// ([`wordcraft_engine::Session::localized`]) and a caption reads 「図 1」, not 「Figure 1」.
+fn built_in_labels(app: &WordApp) -> [&'static str; 3] {
+    let s = &app.session;
+    [s.localized("Equation", "数式"), s.localized("Figure", "図"), s.localized("Table", "表")]
+}
 
 const NUMBER_FORMATS: [(&str, &str); 5] =
     [("ARABIC", "1, 2, 3, …"), ("alphabetic", "a, b, c, …"), ("ALPHABETIC", "A, B, C, …"), ("roman", "i, ii, iii, …"), ("ROMAN", "I, II, III, …")];
@@ -236,7 +241,7 @@ pub struct CaptionForm {
 
 impl CaptionForm {
     pub fn read(app: &WordApp) -> CaptionForm {
-        let mut labels: Vec<String> = BUILT_IN_LABELS.iter().map(|l| l.to_string()).collect();
+        let mut labels: Vec<String> = built_in_labels(app).iter().map(|l| l.to_string()).collect();
         for l in &app.ui.caption_labels {
             if !labels.contains(l) {
                 labels.push(l.clone());
@@ -252,7 +257,7 @@ impl CaptionForm {
                 .get(app.session.sel.focus.path.0.first().copied().unwrap_or(0) as usize)
                 .is_some_and(|b| matches!(&**b, Block::Table(_)));
         CaptionForm {
-            label: if in_table { "Table" } else { "Figure" }.into(),
+            label: if in_table { app.session.localized("Table", "表") } else { app.session.localized("Figure", "図") }.into(),
             labels,
             text: String::new(),
             position: "below".into(),
@@ -325,11 +330,11 @@ fn caption_ui(app: &mut WordApp, ui: &mut Ui, f: &mut CaptionForm) -> Next {
             n.new_label.clear();
             then = Some(RefsDialog::NewLabel(n));
         }
-        let custom = !BUILT_IN_LABELS.contains(&f.label.as_str());
+        let custom = !built_in_labels(app).contains(&f.label.as_str());
         if ui.add_enabled(custom, egui::Button::new(tl!("Delete Label"))).clicked() {
             app.ui.caption_labels.retain(|l| *l != f.label);
             f.labels.retain(|l| *l != f.label);
-            f.label = "Figure".into();
+            f.label = app.session.localized("Figure", "図").into();
         }
         if ui.button(tl!("Numbering…")).clicked() {
             then = Some(RefsDialog::CaptionNumbering { was: Box::new(f.clone()), form: f.clone() });
@@ -359,7 +364,7 @@ fn ref_types(app: &WordApp) -> Vec<(String, String)> {
     let in_document = wordcraft_engine::cmd::citations::caption_labels(&app.session);
     for l in app.ui.caption_labels.iter().chain(&in_document) {
         let value = format!("label:{l}");
-        if !BUILT_IN_LABELS.contains(&l.as_str()) && !types.iter().any(|(v, _)| *v == value) {
+        if !built_in_labels(app).contains(&l.as_str()) && !types.iter().any(|(v, _)| *v == value) {
             types.push((value, l.clone()));
         }
     }
@@ -491,7 +496,7 @@ fn new_label_ui(app: &mut WordApp, ui: &mut Ui, f: &mut CaptionForm) -> Next {
         if !f.labels.contains(&name) {
             f.labels.push(name.clone());
         }
-        if !BUILT_IN_LABELS.contains(&name.as_str()) && !app.ui.caption_labels.contains(&name) {
+        if !built_in_labels(app).contains(&name.as_str()) && !app.ui.caption_labels.contains(&name) {
             app.ui.caption_labels.push(name.clone());
         }
         f.label = name;

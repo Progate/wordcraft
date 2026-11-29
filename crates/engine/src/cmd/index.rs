@@ -149,7 +149,10 @@ fn insert_index(s: &mut Session, v: &Value) -> CmdResult {
             }
             para.touch();
         }
-        None => super::citations::generated_list(s, &instr, "Index")?,
+        None => {
+            let title = s.localized("Index", "索引");
+            super::citations::generated_list(s, &instr, title)?
+        }
     }
     if let Some((i, _)) = index_field(s) {
         rebuild(s, i, p::str(v, "tabLeader").map(leader))?;
