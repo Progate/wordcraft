@@ -467,6 +467,12 @@ pub struct Session {
     /// `None` is WordCraft's default, US English. The front end sets it from the interface
     /// language with [`Session::set_editing_language`] (a Polish interface writes Polish).
     pub editing_lang: Option<String>,
+    /// The interface language's code (`en`, `ja`…), which the front end keeps current, and the CLI
+    /// sets from `WORDCRAFT_LANGUAGE` or the locale variables. Text a command writes into the
+    /// document in Word's own words follows it, as Word's Japanese edition writes it: a table of
+    /// contents' title (目次), caption labels (図・表・数式), a new chart's title (グラフ タイトル)
+    /// and series (系列 1). Read it with [`Session::localized`].
+    pub text_lang: String,
     /// Editing inside an equation: which one and the caret in it.
     pub math: Option<MathEdit>,
     /// Equations are typed in LaTeX rather than the linear format.
@@ -682,6 +688,7 @@ impl Session {
             keymap: crate::KeyMap::default(),
             ribbon: crate::RibbonLayout::default(),
             editing_lang: None,
+            text_lang: "en".into(),
             read_aloud: Default::default(),
             password: None,
             #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
@@ -907,6 +914,12 @@ impl Session {
     pub fn relayout(&mut self) {
         self.layout = None;
         self.cache.clear();
+    }
+
+    /// `en` or, when the interface is Japanese ([`Session::text_lang`]), `ja`: text WordCraft
+    /// itself writes into a document, in the words Word's Japanese edition uses.
+    pub fn localized(&self, en: &'static str, ja: &'static str) -> &'static str {
+        if self.text_lang == "ja" || self.text_lang.starts_with("ja-") { ja } else { en }
     }
 
     /// Set the language new documents are written in ([`Session::editing_lang`]; `None` or a
@@ -1200,6 +1213,7 @@ impl Session {
             ribbon: _,
             // A preference for new documents, like `prefs`: not part of this document.
             editing_lang: _,
+            text_lang: _,
             // Equation editing mode, like `view`: not part of the document or its history.
             math: _,
             math_latex: _,

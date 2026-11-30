@@ -56,6 +56,8 @@
 	AutoFit	自動調整
 	AutoFit Contents	文字列の幅に合わせる
 	AutoFit Window	ウィンドウ幅に合わせる
+	Automatically add words to list (First Letter)	例外を自動的に追加する (文の先頭)
+	Automatically add words to list (INitial CAps)	例外を自動的に追加する (2 文字目)
 	AutoSave writes your changes to the file a moment after you stop typing.	自動保存は、入力を止めて少したつと変更をファイルに書き込みます。
 	Automatic	自動
 	Automatic ({language})	自動（{language}）
@@ -66,8 +68,17 @@
 	AutoSave documents you have saved in WordCraft	WordCraft で保存した文書を自動保存する
 	AutoSave failed: {error}. Save the document to turn AutoSave back on.	自動保存できませんでした: {error}。文書を保存し直すと、自動保存が再開します。
 	Balloons	吹き出し
+	Body text in a short paragraph to show spacing.	間隔を確かめるための短い段落の本文です。
+	Bookmarks	ブックマーク
+	Border	枠線
 	Bottom Margin	下余白
+	Category	分類項目
 	Centimeters	センチメートル
+	Change to Level 1	レベル 1 に変更
+	Change to Level 2	レベル 2 に変更
+	Change to Level 3	レベル 3 に変更
+	Change to Level 4	レベル 4 に変更
+	Change to Level 5	レベル 5 に変更
 	Check spelling as you type	入力中にスペル チェックを行う
 	Click a border between two cells to merge them. Esc stops.	2 つのセルの間の境界線をクリックすると結合します。Esc で終了します。
 	Bullet	行頭文字
@@ -77,16 +88,25 @@
 	Click to switch back to inserting	クリックすると挿入モードに戻ります
 	Color only	色のみ
 	Compress punctuation at the start of a line	行頭の約物を詰める
+	Continue without restoring	復元せずに続行
 	Couldn't make WordCraft the default: {error}	WordCraft を既定のアプリにできませんでした: {error}
+	Couldn't save {name}, so it is still open and nothing was lost: {error}	{name} を保存できませんでした。文書は開いたままで、内容は失われていません: {error}
+	Crop on the page works on unturned pictures: set Rotation to 0° first, or use the crop boxes	ページ上のトリミングは回転していない図で使えます。先に回転を 0° にするか、トリミングの欄を使ってください
+	Current Document	この文書
 	Custom dictionary	ユーザー辞書
 	Dark page (white text on black)	ダーク ページ (黒地に白い文字)
+	Discard	破棄
+	Discard the recovery copy of {name}?	{name} の回復用のコピーを破棄しますか?
+	Discard…	破棄…
 	Drag a rectangle to draw a table, or a line across cells to split them. Esc stops.	四角形をドラッグして表を描くか、セルを横切る線を引いて分割します。Esc で終了します。
 	Draw Table	表を描画
 	Define New Multilevel List	新しいアウトラインの定義
 	Define New Multilevel List…	新しいアウトラインの定義…
 	Deletions:	削除された箇所:
 	Edit Comment	コメントを編集
+	Enter bookmark name:	ブックマーク名を入力してください:
 	Enter formatting for number:	番号の書式:
+	Find “{text}” in the document	文書内で「{text}」を検索
 	Follow number with:	番号に続く文字:
 	Formatting	書式
 	Formatting marks	編集記号
@@ -94,6 +114,8 @@
 	Ignore web and file addresses	Web アドレスとファイル パスを無視する
 	Ignore words in capitals	すべて大文字の単語を無視する
 	Ignore words with numbers	数字を含む単語を無視する
+	Imported 1 source	資料文献を 1 件インポートしました
+	Imported {n} sources	資料文献を {n} 件インポートしました
 	In the margin	余白に表示
 	Inches	インチ
 	Formatting exceptions	書式の例外
@@ -105,6 +127,7 @@
 	Interface	インターフェイス
 	Interface language	表示言語
 	Inside:	内側:
+	Keywords	タグ
 	Latin text font:	ラテン文字のフォント:
 	Left border	左罫線
 	In Default apps, choose WordCraft for the document types you want it to open.	既定のアプリで、WordCraft で開きたい文書の種類ごとに WordCraft を選んでください。
@@ -114,6 +137,7 @@
 	Line breaking	行の分割
 	Link level to style:	レベルに対応付けるスタイル:
 	List Definition	リストの定義
+	Local recovery is unavailable or still loading.	ローカルの回復は使えないか、まだ読み込み中です。
 	Mark grammar errors as you type	入力中に文法の誤りに印を付ける
 	Measurement units:	単位:
 	Millimeters	ミリメートル
@@ -122,6 +146,9 @@
 	New comments and tracked changes are recorded under this name and these initials.	新しいコメントと変更履歴は、この名前とイニシャルで記録されます。
 	New word	新しい単語
 	No document is open. Create a document or open one first.	開いている文書がありません。先に文書を作成するか開いてください。
+	No items to show.	表示する項目はありません。
+	No new sources in that file	そのファイルに新しい資料文献はありません
+	No recovery copies.	回復用のコピーはありません。
 	No templates match your search.	検索に一致するテンプレートはありません。
 	No words yet. Add to Dictionary on a misspelled word puts it here.	まだ単語はありません。スペルミスの単語で [辞書に追加] を選ぶと、ここに追加されます。
 	Nothing	なし
@@ -129,12 +156,22 @@
 	Number format	番号書式
 	Number style for this level:	このレベルの番号の種類:
 	Only for the selected text	選択したテキストのみ
+	Open a document first	先に文書を開いてください
 	Outside border	外側の罫線
 	Make WordCraft the default for Word documents…	WordCraft を Word 文書の既定のアプリにする…
 	Opens .docx, .doc, .rtf and .odt files and Word templates with WordCraft from now on.	今後、.docx、.doc、.rtf、.odt ファイルと Word テンプレートを WordCraft で開きます。
 	Opens Settings › Default apps, where you choose WordCraft for .docx and the other document types.	設定 › 既定のアプリ を開きます。そこで .docx などの文書の種類ごとに WordCraft を選びます。
 	Overtype	上書き
 	Overtype (typing replaces the characters after the caret)	上書き (入力した文字がカーソルの後ろの文字を置き換えます)
+	Recovery copy	回復用のコピー
+	Recovery is disabled while this document has a password.	この文書にはパスワードが設定されているため、回復は無効です。
+	Restore	復元
+	Restore opens an unsaved copy. Your original file stays unchanged.	復元すると、保存されていないコピーが開きます。元のファイルは変わりません。
+	Scale to paper size	用紙サイズに合わせる
+	select a picture first	先に図を選択してください
+	Select a place in this document:	このドキュメント内の場所を選択してください:
+	Sepia	セピア
+	Sharpen	シャープ
 	Show alignment guides when moving pictures and shapes	画像や図形を移動するときに配置ガイドを表示する
 	Moved objects snap to the page's edges and centre, the margins and other objects. Hold Alt to move freely.	移動したオブジェクトは、ページの端と中央、余白、ほかのオブジェクトに吸着します。Alt キーを押しながら移動すると自由に動かせます。
 	Page display	ページの表示
@@ -187,6 +224,7 @@
 	Bookmark name:	ブックマーク名:
 	Delete Bookmark	ブックマークの削除
 	Hidden bookmarks	隠しブックマーク
+	Soften	ソフト
 	Sort by:	並べ替え:
 	Border Painter	罫線の書式設定
 	Border\nPainter	罫線の書式設定
@@ -195,6 +233,7 @@
 	Spaces	スペース
 	Spelling	スペル チェック
 	Spelling and grammar are checked in English (United States).	スペルと文法は英語 (米国) でチェックされます。
+	Subject	件名
 	Tab characters	タブ
 	Tab stop position:	タブ位置:
 	Default tab stops:	既定のタブ間隔:
@@ -206,11 +245,22 @@
 	Set	設定
 	Page Border	ページ罫線の設定
 	Apply to:	適用先:
+	The number must be a divisor of {max}.	{max} の約数を入力してください。
+	The spelling dictionary for {language} couldn't be read, so it isn't checked. File: {file}. Reason: {reason}	{language} のスペル辞書を読み込めなかったため、スペル チェックされません。ファイル: {file}。理由: {reason}
 	These marks show even when Show/Hide ¶ is off.	これらの記号は、[編集記号の表示/非表示 ¶] がオフでも表示されます。
+	This cannot be undone. Your original file stays unchanged.	元に戻せません。元のファイルは変わりません。
+	This document has no bookmarks.	この文書にはブックマークがありません。
 	Title Bar	タイトル バー
+	tOGGLE cASE	大文字と小文字を入れ替える
+	Top of the Document	文書の先頭
+	Track\nChanges	変更履歴の\n記録
+	Track\nChanges ✓	変更履歴の\n記録 ✓
+	Type a page number, or +2 / -1.	ページ番号、または +2 / -1 のように入力します。
 	Typing replaces selected text	入力時に選択文字列を置き換える
 	Update fields before printing	印刷前にフィールドを更新する
 	Use the Insert key to switch overtype on and off	Insert キーで上書きのオンとオフを切り替える
+	Wait for the print job to finish submitting before closing.	印刷ジョブの送信が終わってから閉じてください。
+	Washout	ウォッシュアウト
 	Whole document	文書全体
 	This section	このセクション
 	Selected text	選択したテキスト
@@ -514,6 +564,7 @@
 	Labels	ラベル
 	Landscape	横
 	Language	言語
+	{language} (dictionary unreadable)	{language} (辞書を読み込めません)
 	{language} (no dictionary)	{language}（辞書なし）
 	No spelling dictionary for {language} is installed, so it isn't checked. WordCraft looks for the Hunspell dictionary {name} in the WORDCRAFT_DICTIONARIES folder and in the usual system locations.	{language}のスペルチェック辞書がインストールされていないため、チェックされません。WordCraft は Hunspell 辞書 {name} を WORDCRAFT_DICTIONARIES フォルダーと通常のシステムの場所から探します。
 	Lasso	なげなわ
@@ -984,6 +1035,8 @@
 	{group} settings	{group} の設定
 	{key}+Click to follow link	{key} キーを押しながらクリックしてリンク先を表示
 	Browse…	参照…
+	{language}: {file} (unreadable: {reason})	{language}: {file} (読み込めません: {reason})
+	{name} options	{name} のオプション
 	{words} words	{words} 語
 	{selected} of {words} words	{selected}/{words} 語
 	Direction:	方向:
@@ -2288,3 +2341,17 @@
 	Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.	5 cm や 300 px など、任意の単位でサイズを入力します。もう一方の辺も合わせて変わるため、図の縦横比は保たれます。
 
 	Import…	インポート…
+
+# References › Cross-reference: names as in Word's Japanese edition (Progate fork)
+	Reference type:	参照する項目:
+	Insert reference to:	相互参照の文字列:
+	For which item:	参照先:
+	Heading	見出し
+	Heading text	見出し文字列
+	Page number	ページ番号
+	Above/below	"上" または "下"
+	Bookmark text	ブックマーク文字列
+	Entire caption	図表番号全体
+	Only label and number	番号とラベルのみ
+	Nothing of this type in the document.	この種類の項目は文書にありません。
+	Journal article	雑誌の記事

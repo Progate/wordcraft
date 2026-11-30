@@ -66,12 +66,13 @@ pub fn specs() -> Vec<CommandSpec> {
                 None => None,
                 Some(_) => return Err(CmdError::Params("`text`: a string, or null for no title".into())),
             };
+            let placeholder = s.localized("Chart Title", "グラフ タイトル");
             edit(s, move |c| {
                 c.title = match &text {
                     Some(t) => t.clone(),
                     // No text given: switch the title on (placeholder) or off.
                     None if c.title.is_some() => None,
-                    None => Some("Chart Title".into()),
+                    None => Some(placeholder.into()),
                 };
                 Ok(())
             })
@@ -150,6 +151,12 @@ fn insert(s: &mut Session, v: &Value) -> CmdResult {
     }
     let kind = kind.unwrap_or_default();
     let mut spec = ChartSpec::sample(kind);
+    // Word's Japanese edition names the sample series 系列 1, 系列 2…
+    for ser in &mut spec.series {
+        if let Some(k) = ser.name.strip_prefix("Series ") {
+            ser.name = format!("{} {k}", s.localized("Series", "系列"));
+        }
+    }
     if let Some(d) = v.get("data") {
         spec.categories = d.get("categories").map(categories).transpose()?.unwrap_or_default();
         spec.series = d.get("series").map(series_list).transpose()?.unwrap_or_default();
