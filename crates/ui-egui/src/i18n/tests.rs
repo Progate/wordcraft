@@ -1560,3 +1560,13 @@ fn bundled_interface_fonts_cover_vietnamese_letters() {
     }
     assert!(!lang("vi").uses_cjk());
 }
+
+#[test]
+fn japanese_shows_word_s_names_for_the_built_in_styles() {
+    set_current(lang("ja"));
+    // The Home ▸ Styles gallery's names in Word's Japanese interface.
+    for (style, expected) in [("Normal", "標準"), ("No Spacing", "行間詰め"), ("Heading 1", "見出し 1"), ("Title", "タイトル"), ("Quote", "引用文"), ("List Paragraph", "リスト段落")] {
+        assert_eq!(builtin_style_name(style), expected);
+    }
+    set_current(Lang::EN);
+}
