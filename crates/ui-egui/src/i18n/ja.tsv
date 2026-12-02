@@ -2355,3 +2355,25 @@
 	Only label and number	番号とラベルのみ
 	Nothing of this type in the document.	この種類の項目は文書にありません。
 	Journal article	雑誌の記事
+	Normal	標準
+	No Spacing	行間詰め
+	Subtitle	副題
+	Quote	引用文
+	Intense Quote	引用文 2
+	Subtle Emphasis	斜体
+	Emphasis	強調斜体
+	Intense Emphasis	強調斜体 2
+	Strong	強調太字
+	Subtle Reference	参照
+	Intense Reference	参照 2
+	Book Title	書名
+	List Paragraph	リスト段落
+	TOC Heading	目次の見出し
+	Default Paragraph Font	段落フォント
+	Normal Table	標準の表
+	Table Grid	表 (格子)
+	Hyperlink	ハイパーリンク
+	Footnote Text	脚注文字列
+	Footnote Reference	脚注参照
+	Endnote Text	文末脚注文字列
+	Endnote Reference	文末脚注参照
