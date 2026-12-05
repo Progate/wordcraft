@@ -465,7 +465,7 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, f: Form) -> bool {
         .styles
         .iter()
         .filter(|s| s.kind == wordcraft_doc::StyleKind::Table && Some(&s.id) != id.as_ref())
-        .map(|s| (s.id.clone(), s.name.clone()))
+        .map(|s| (s.id.clone(), crate::i18n::style_name(s)))
         .collect();
     let base_name = styles.iter().find(|(i, _)| i == based_on).map(|(_, n)| n.clone()).unwrap_or_else(|| based_on.clone());
     let mut rebased = false;
