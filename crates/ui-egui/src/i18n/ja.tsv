@@ -1936,6 +1936,19 @@
 	Film	映画
 	Heading styles (levels 1–{n})	見出しスタイル (レベル 1–{n})
 	Heading {n}	見出し {n}
+	TOC {n}	目次 {n}
+	Index {n}	索引 {n}
+	Placeholder Text	プレースホルダー テキスト
+	Plain Table 1	標準の表 1
+	Grid Table 1 Light	グリッド (表) 1 淡色
+	Grid Table 4 – Blue	グリッド (表) 4 – 青
+	Grid Table 4 – Orange	グリッド (表) 4 – オレンジ
+	Grid Table 4 – Green	グリッド (表) 4 – 緑
+	Grid Table 4 – Purple	グリッド (表) 4 – 紫
+	List Table 3 – Blue	リスト (表) 3 – 青
+	List Table 3 – Orange	リスト (表) 3 – オレンジ
+	List Table 3 – Green	リスト (表) 3 – 緑
+	List Table 3 – Purple	リスト (表) 3 – 紫
 	I, II, III, …	I, II, III, …
 	Include page numbers	ページ番号を含める
 	Indented	インデント

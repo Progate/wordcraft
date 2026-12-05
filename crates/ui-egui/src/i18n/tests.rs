@@ -1575,5 +1575,16 @@ fn japanese_shows_word_s_names_for_the_built_in_styles() {
     ] {
         assert_eq!(builtin_style_name(style), expected);
     }
+    // The numbered families and the built-in table styles in the Styles pane and the table gallery.
+    for (style, expected) in [
+        ("Heading 9", "見出し 9"),
+        ("TOC 1", "目次 1"),
+        ("Index 2", "索引 2"),
+        ("Table Grid", "表 (格子)"),
+        ("Grid Table 4 – Green", "グリッド (表) 4 – 緑"),
+        ("List Table 3 – Blue", "リスト (表) 3 – 青"),
+    ] {
+        assert_eq!(builtin_style_name(style), expected);
+    }
     set_current(Lang::EN);
 }
