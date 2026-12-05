@@ -2724,6 +2724,9 @@ fn table_design(app: &mut WordApp, ui: &mut Ui) {
             .map(|s| (s.builtin, s.id.clone(), crate::i18n::style_name(s)))
             .collect();
         styles.sort_by_key(|(builtin, _, _)| *builtin);
+        // Word's gallery opens to every style; the strip only shows the first few, so the Styles
+        // menu repeats them all as tiles (the later colours were reachable only by scrolling).
+        let all = styles.clone();
         egui::ScrollArea::horizontal().max_width(420.0).show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (_, id, name) in styles {
@@ -2748,6 +2751,19 @@ fn table_design(app: &mut WordApp, ui: &mut Ui) {
             // Built-in table styles can't be deleted.
             let can_delete = current == Some(false);
             menu_button(ui, app, "styles", Some("Styles"), "Table Styles", false, "table.style", |ui, app| {
+                ui.set_max_width(6.0 * 62.0);
+                // The built-in styles run past 100, so the tiles scroll instead of running off the screen.
+                egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        for (_, id, name) in &all {
+                            if crate::previews::table_style_tile(ui, app, id).on_hover_text(name.as_str()).clicked() {
+                                let _ = app.run("table.style", json!({"style": id}));
+                                ui.close();
+                            }
+                        }
+                    });
+                });
+                ui.separator();
                 mi(ui, app, "New Table Style…", "ui.dialog", json!({"name": "newTableStyle"}));
                 if ui.add_enabled(can_modify, egui::Button::new(tl!("Modify Table Style…")).min_size(vec2(200.0, 0.0))).clicked() {
                     let _ = app.run("ui.dialog", json!({"name": "modifyTableStyle"}));

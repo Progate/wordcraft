@@ -22,7 +22,8 @@ pub const NOTCH_PX: f32 = 56.0;
 
 /// Whether to synthesise kinetic scrolling. macOS and Windows send their own momentum events
 /// (or report touchpads as line deltas), and browsers do their own; only Linux/BSD need it.
-const SYNTH_MOMENTUM: bool = !cfg!(any(target_os = "macos", target_os = "ios", target_os = "windows", all(target_arch = "wasm32", target_os = "unknown")));
+const SYNTH_MOMENTUM: bool =
+    !cfg!(any(target_os = "macos", target_os = "ios", target_os = "windows", all(target_arch = "wasm32", target_os = "unknown")));
 
 /// Longest frame time trusted for velocity and decay (a stall shouldn't fling the page).
 const MAX_DT: f32 = 0.1;
