@@ -1666,50 +1666,89 @@ pub fn seg_path(segs: &[PathSeg]) -> BezPath {
 }
 
 /// One line of a `GraphicItem::Text` in `r`, shaped in its font (the document's body font when
-/// unset) and aligned horizontally, centred vertically, at its size times `k`. `None` when there is
-/// nothing to draw, or the item's rectangle or size isn't a finite number (a degenerate scale:
-/// `r` itself is always finite, as [`Rect::new`] makes it).
-fn text_glyphs(doc: &Document, r: Rect, it: &GraphicItem, alpha: f32, k: f32) -> Option<Draw> {
-    let GraphicItem::Text { rect, text, size, color, bold, align, font } = it else { return None };
+/// unset) and aligned horizontally, centred vertically, at its size times `k`. Characters the font
+/// lacks (Japanese in a Latin body font, say) draw in a fallback face, as body text does: one face
+/// for the line's East Asian characters, else one per character; shaped all in the first face they
+/// came out as tofu. Empty when there is nothing to draw, or the item's rectangle or size isn't a
+/// finite number (a degenerate scale: `r` itself is always finite, as [`Rect::new`] makes it).
+fn text_glyphs(doc: &Document, r: Rect, it: &GraphicItem, alpha: f32, k: f32) -> Vec<Draw> {
+    let GraphicItem::Text { rect, text, size, color, bold, align, font } = it else { return Vec::new() };
     let size = *size * k;
     if !rect.iter().chain([&size]).all(|v| v.is_finite()) {
-        return None;
+        return Vec::new();
     }
     let family = font.as_deref().filter(|f| !f.is_empty()).unwrap_or(&doc.settings.minor_font);
     let size = size.clamp(1.0, 400.0);
     let resolved = wordcraft_fonts::word::resolve(family, *bold, false);
-    let face = resolved.face.get();
-    let shaped = wordcraft_fonts::shape(face, text, &[], |c| c);
-    if shaped.is_empty() {
-        return None;
+    let primary = resolved.face;
+    let db = wordcraft_fonts::FontDb::global();
+    let uncovered = |c: &char| !primary.covers(*c) && !c.is_whitespace() && !c.is_control();
+    let ea: Vec<char> = text.chars().filter(|c| uncovered(c) && crate::kinsoku::is_east_asian(*c)).collect();
+    let ea_face = db.fallback_for_run(&ea, primary.id(), *bold, false).map(|f| FaceRef::of(&f));
+    let face_for = |c: char| -> (FaceRef, bool) {
+        if !uncovered(&c) {
+            return (primary, resolved.synth_bold);
+        }
+        let fb = ea_face.filter(|f| f.covers(c)).or_else(|| db.fallback_styled(c, primary.id(), *bold, false).map(|f| FaceRef::of(&f)));
+        match fb {
+            Some(f) => (f, *bold && !f.get().style.to_ascii_lowercase().contains("bold")),
+            None => (primary, resolved.synth_bold),
+        }
+    };
+    // Runs of characters in one face.
+    let mut runs: Vec<(FaceRef, bool, String)> = Vec::new();
+    for c in text.chars() {
+        let (f, synth) = face_for(c);
+        match runs.last_mut() {
+            Some((lf, _, s)) if *lf == f => s.push(c),
+            _ => runs.push((f, synth, c.to_string())),
+        }
     }
-    let k = size / face.upem.max(1.0) as f32;
-    let width: f32 = shaped.iter().map(|g| g.x_advance as f32 * k).sum();
-    let (ascent, descent) = wordcraft_fonts::word::line_metrics(face);
-    let baseline = r.y + r.h / 2.0 + (ascent - descent) as f32 * k / 2.0;
+    let shaped: Vec<(FaceRef, bool, &str, Vec<wordcraft_fonts::ShapedGlyph>, f32)> = runs
+        .iter()
+        .map(|(f, synth, s)| {
+            let face = f.get();
+            (*f, *synth, s.as_str(), wordcraft_fonts::shape(face, s, &[], |c| c), size / face.upem.max(1.0) as f32)
+        })
+        .filter(|(_, _, _, g, _)| !g.is_empty())
+        .collect();
+    if shaped.is_empty() {
+        return Vec::new();
+    }
+    let width: f32 = shaped.iter().flat_map(|(_, _, _, g, k)| g.iter().map(move |g| g.x_advance as f32 * k)).sum();
+    // Centred on the tallest face's line, so mixed faces share one baseline.
+    let (ascent, descent) = shaped.iter().fold((0.0f32, 0.0f32), |(a, d), (f, _, _, _, k)| {
+        let (fa, fd) = wordcraft_fonts::word::line_metrics(f.get());
+        (a.max(fa as f32 * k), d.max(fd as f32 * k))
+    });
+    let baseline = r.y + r.h / 2.0 + (ascent - descent) / 2.0;
     let mut pen = match align {
         TextAlign::Left => r.x,
         TextAlign::Center => r.x + (r.w - width) / 2.0,
         TextAlign::Right => r.x + r.w - width,
     };
-    let mut glyphs = Vec::with_capacity(shaped.len());
-    for g in &shaped {
-        glyphs.push((g.gid, pen + g.x_offset as f32 * k, baseline - g.y_offset as f32 * k));
-        pen += g.x_advance as f32 * k;
+    let mut out = Vec::with_capacity(shaped.len());
+    for (face, synth_bold, s, g, k) in shaped {
+        let mut glyphs = Vec::with_capacity(g.len());
+        for g in &g {
+            glyphs.push((g.gid, pen + g.x_offset as f32 * k, baseline - g.y_offset as f32 * k));
+            pen += g.x_advance as f32 * k;
+        }
+        out.push(Draw::Glyphs {
+            face,
+            size,
+            glyphs,
+            color: *color,
+            alpha,
+            synth_bold,
+            synth_italic: false,
+            text: s.to_string(),
+            link: None,
+            ranges: Vec::new(),
+            text_bg: None,
+        });
     }
-    Some(Draw::Glyphs {
-        face: resolved.face,
-        size,
-        glyphs,
-        color: *color,
-        alpha,
-        synth_bold: resolved.synth_bold,
-        synth_italic: false,
-        text: text.clone(),
-        link: None,
-        ranges: Vec::new(),
-        text_bg: None,
-    })
+    out
 }
 
 fn author_index(doc: &Document, author: &str) -> u32 {

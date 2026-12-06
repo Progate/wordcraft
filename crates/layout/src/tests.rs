@@ -4792,6 +4792,45 @@ fn graphic_text_in_a_degenerate_rectangle_is_not_drawn() {
     assert!(!draws.iter().any(|x| matches!(x, display::Draw::Glyphs { text, .. } if text == "Q1")));
 }
 
+/// SmartArt and chart text the body font lacks (Japanese in Aptos) draws in a fallback face, as
+/// body text does: shaped all in the body font it came out as missing-glyph boxes.
+#[test]
+fn graphic_text_the_font_lacks_draws_in_a_fallback_face() {
+    use wordcraft_doc::graphic::{Graphic, GraphicItem, GraphicKind, TextAlign};
+    use wordcraft_doc::props::Rgb;
+    let item = GraphicItem::Text {
+        rect: [0.0, 0.0, 216.0, 20.0],
+        text: "Step 受付".into(),
+        size: 10.0,
+        color: Rgb::BLACK,
+        bold: false,
+        align: TextAlign::Center,
+        font: None,
+    };
+    let graphic = Graphic { kind: GraphicKind::Diagram, items: vec![item], ..Default::default() };
+    let obj = InlineObject::Graphic { w: 216.0, h: 144.0, alt: String::new(), float: Default::default(), graphic: Arc::new(graphic) };
+    let mut d = Document::from_text("SmartArt");
+    d.insert_object(&Pos::body(0, 0), obj, &Default::default()).unwrap();
+    if wordcraft_fonts::FontDb::global().fallback_for('受', 0).is_none() {
+        return; // No Japanese face anywhere: nothing to fall back to.
+    }
+    let draws = flat(display::page_display(&d, &lay(&d).pages[0], &Default::default()));
+    let runs: Vec<(String, wordcraft_fonts::FaceRef, Vec<u32>)> = draws
+        .iter()
+        .filter_map(|x| match x {
+            display::Draw::Glyphs { text, face, glyphs, .. } if text.contains("Step") || text.contains('受') => {
+                Some((text.clone(), *face, glyphs.iter().map(|g| g.0).collect()))
+            }
+            _ => None,
+        })
+        .collect();
+    let all: String = runs.iter().map(|r| r.0.as_str()).collect();
+    assert_eq!(all, "Step 受付", "{runs:?}");
+    assert!(runs.iter().all(|r| r.2.iter().all(|g| *g != 0)), "no missing glyphs: {runs:?}");
+    let ja = runs.iter().find(|r| r.0.contains('受')).unwrap();
+    assert!(ja.1.covers('受') && ja.1.covers('付'), "{runs:?}");
+}
+
 /// The draws with figures opened up.
 fn flat(draws: Vec<display::Draw>) -> Vec<display::Draw> {
     draws.into_iter().flat_map(|x| if let display::Draw::Figure { draws, .. } = x { draws } else { vec![x] }).collect()
