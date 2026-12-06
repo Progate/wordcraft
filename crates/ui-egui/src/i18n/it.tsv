@@ -79,6 +79,7 @@
 	Changed lines:	Righe modificate:
 	Click level to modify:	Fai clic sul livello da modificare:
 	Color only	Solo colore
+	Continue from previous section	Continua dalla sezione precedente
 	Define New Multilevel List	Definisci nuovo elenco a più livelli
 	Define New Multilevel List…	Definisci nuovo elenco a più livelli…
 	Deletions:	Eliminazioni:
@@ -101,6 +102,8 @@
 	Number style for this level:	Stile numero per questo livello:
 	Only for the selected text	Solo per il testo selezionato
 	Outside border	Bordo esterno
+	Page Number Format	Formato numero di pagina
+	Page numbering	Numerazione pagine
 	Restart list after:	Riavvia elenco dopo:
 	Right border	Bordo destro
 	Save the document to turn on AutoSave	Salva il documento per attivare il salvataggio automatico
@@ -2708,3 +2711,5 @@ preview	Title	Esempio
 	Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.	Scrivi una dimensione in qualsiasi unità, ad esempio 5 cm o 300 px. L'altro lato si adegua, così l'immagine mantiene le proporzioni.
 
 	Import…	Importa…
+# #3013: Insert Table of Figures
+	Include label and number	Includi etichetta e numero

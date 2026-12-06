@@ -8491,3 +8491,25 @@ fn rtf_list_round_trip_keeps_text() {
         assert_eq!(d.plain_text(StoryRef::Body), "first\nsecond", "{cmd}");
     }
 }
+
+/// An indent set back to what the style gives leaves no direct indent (no `<w:ind w:left="0"/>`),
+/// as in Word; one that differs stays, and a list paragraph keeps its own.
+#[test]
+fn indents_set_back_to_the_styles_leave_no_direct_indent() {
+    let mut s = Session::new(wordcraft_doc::Document::from_text("Hello"));
+    run(&mut s, "para.set", json!({"props": {}, "onPage": {"left": 24.0}}));
+    assert_eq!(s.doc.para_at(&Pos::body(0, 0)).unwrap().props.indent_left, Some(24.0));
+    run(&mut s, "para.set", json!({"props": {}, "onPage": {"left": 0.0}}));
+    assert_eq!(s.doc.para_at(&Pos::body(0, 0)).unwrap().props.indent_left, None, "the dialog's 0 pt");
+    run(&mut s, "para.indents", json!({"left": 36.0, "firstLine": 12.0}));
+    run(&mut s, "para.indents", json!({"left": 0.0}));
+    let p = s.doc.para_at(&Pos::body(0, 0)).unwrap().props.clone();
+    assert_eq!((p.indent_left, p.indent_first), (None, Some(12.0)), "the ruler's 0 pt; the first line still differs");
+    let bytes = crate::io::save_bytes("i.docx", &s.doc).unwrap();
+    let back = crate::io::open_bytes("i.docx", &bytes).unwrap();
+    assert_eq!(back.para_at(&Pos::body(0, 0)).unwrap().props.indent_left, None);
+    // Bulleted: the list level indents the paragraph, so a direct 0 pt is kept to override it.
+    run(&mut s, "para.bullets", json!({}));
+    run(&mut s, "para.indents", json!({"left": 0.0}));
+    assert_eq!(s.doc.para_at(&Pos::body(0, 0)).unwrap().props.indent_left, Some(0.0));
+}

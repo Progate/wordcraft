@@ -5,7 +5,7 @@ use wordcraft_doc::collate::{SortKey, sort_key};
 use wordcraft_doc::numbering::ListKind;
 use wordcraft_doc::props::{Align, Border, BorderStyle, Borders, LineSpacing, NumRef, ParaProps, Rgb, TabAlign, TabLeader, TabStop};
 use wordcraft_doc::styles::{Style, StyleKind};
-use wordcraft_doc::{Block, CharProps, Pos};
+use wordcraft_doc::{Block, CharProps, Pos, StoryRef};
 
 use super::sel_result;
 use crate::{CmdError, CmdResult, CommandSpec, Session, p};
@@ -69,7 +69,12 @@ pub fn specs() -> Vec<CommandSpec> {
                     p.indent_first = Some(x.clamp(-1584.0, 1584.0));
                 }
                 p.cancel_char_indents(l.is_some(), r.is_some(), f.is_some());
-            })
+            })?;
+            let story = s.sel.focus.story;
+            for path in super::selected_paths(s) {
+                drop_inherited_indents(s, story, &path);
+            }
+            sel_result(s)
         })
         .params(r#"{"left"?: pt, "right"?: pt, "firstLine"?: pt (negative = hanging)}"#),
         CommandSpec::new("para.lineSpacing", "Line and Paragraph Spacing", "Home › Paragraph", line_spacing)
@@ -383,8 +388,58 @@ fn set_props(s: &mut Session, v: &Value) -> CmdResult {
             para.props.indent_right = Some(x);
         }
         para.touch();
+        drop_inherited_indents(s, story, &path);
     }
     sel_result(s)
+}
+
+/// Direct indents equal to what the paragraph's style gives drop out, so the paragraph keeps no
+/// `w:ind` for them: Word writes none when an indent is set back to the style's (a left indent
+/// set back to 0 pt in a Normal paragraph left `<w:ind w:left="0"/>` behind). A list
+/// paragraph keeps them, its list level's indents coming between the style and the paragraph.
+fn drop_inherited_indents(s: &mut Session, story: StoryRef, path: &wordcraft_doc::Path) {
+    let Some(para) = s.doc.para(story, path) else { return };
+    let props = para.props.clone();
+    if props.numbering.is_some() || s.doc.styles.resolve_para(&props).numbering.is_some() {
+        return;
+    }
+    let base = s.doc.styles.resolve_para(&ParaProps {
+        indent_left: None,
+        indent_right: None,
+        indent_first: None,
+        indent_left_chars: None,
+        indent_right_chars: None,
+        indent_first_chars: None,
+        ..props.clone()
+    });
+    // A 0-character indent only cancels one the style gives in characters
+    // (`cancel_char_indents`): with none to cancel it goes too.
+    let same = |direct: Option<f32>, chars: Option<f32>, inherited: f32, inherited_chars: f32| {
+        direct.is_some_and(|x| (x - inherited).abs() < 0.01) && chars.is_none_or(|c| c == 0.0) && inherited_chars == 0.0
+    };
+    let (l, r, f) = (
+        same(props.indent_left, props.indent_left_chars, base.indent_left, base.indent_chars[0]),
+        same(props.indent_right, props.indent_right_chars, base.indent_right, base.indent_chars[1]),
+        same(props.indent_first, props.indent_first_chars, base.indent_first, base.indent_chars[2]),
+    );
+    if !(l || r || f) {
+        return;
+    }
+    if let Ok(para) = s.doc.para_mut(story, path) {
+        if l {
+            para.props.indent_left = None;
+            para.props.indent_left_chars = None;
+        }
+        if r {
+            para.props.indent_right = None;
+            para.props.indent_right_chars = None;
+        }
+        if f {
+            para.props.indent_first = None;
+            para.props.indent_first_chars = None;
+        }
+        para.touch();
+    }
 }
 
 pub fn indent(s: &mut Session, _: &Value) -> CmdResult {

@@ -87,8 +87,11 @@
 	Book Title	Könyvcím
 	Bookmark	Könyvjelző
 	Bookmark name:	Könyvjelző neve:
+	Continue from previous section	Folytatás az előző szakaszból
 	Delete Bookmark	Könyvjelző törlése
 	Hidden bookmarks	Rejtett könyvjelzők
+	Page Number Format	Oldalszám formátuma
+	Page numbering	Oldalszámozás
 	Sort by:	Rendezés:
 	Border Painter	Szegélyfestő
 	Border\nPainter	Szegély-\nfestő
@@ -2695,3 +2698,5 @@
 	Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.	Írj be egy méretet bármilyen mértékegységben, például 5 cm vagy 300 px. A másik oldal követi, így a kép megtartja az arányait.
 
 	Import…	Importálás…
+# #3013: Insert Table of Figures
+	Include label and number	Címkével és számmal

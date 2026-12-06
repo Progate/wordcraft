@@ -85,8 +85,11 @@
 	Book Title	Название книги
 	Bookmark	Закладка
 	Bookmark name:	Имя закладки:
+	Continue from previous section	Продолжить из предыдущего раздела
 	Delete Bookmark	Удалить закладку
 	Hidden bookmarks	Скрытые закладки
+	Page Number Format	Формат номеров страниц
+	Page numbering	Нумерация страниц
 	Sort by:	Сортировать по:
 	Border Painter	Кисть границ
 	Border\nPainter	Кисть\nграниц
@@ -2697,3 +2700,5 @@ preview	Title	Пример
 	Type a size in any unit, such as 5 cm or 300 px. The other side follows, so the picture keeps its proportions.	Введите размер в любых единицах, например 5 cm или 300 px. Другая сторона изменится вместе с ней, и рисунок сохранит пропорции.
 
 	Import…	Импорт…
+# #3013: Insert Table of Figures
+	Include label and number	Включить подпись и номер
