@@ -118,6 +118,13 @@ fn ui_shortcut(key: Key, m: Modifiers) -> Option<(&'static str, Value)> {
 }
 
 /// Find and run the command bound to this key. Returns true if handled.
+/// The command the keymap binds to `key` with `m` (the customised keymap included).
+fn bound_command(app: &WordApp, key: Key, m: Modifiers) -> Option<String> {
+    let name = key_name(key)?;
+    let reg = app.session.registry.clone();
+    app.session.keymap.resolve(&reg, &combo(m, name, true)).map(|spec| spec.id.to_string())
+}
+
 fn dispatch(app: &mut WordApp, key: Key, m: Modifiers) -> bool {
     if let Some((id, params)) = ui_shortcut(key, m) {
         let _ = app.run(id, params);
@@ -680,15 +687,38 @@ fn is_global_shortcut(key: Key, m: Modifiers) -> bool {
     m.command || m.alt || is_function_key(key)
 }
 
-/// Command shortcuts when the canvas isn't focused but no text field is either.
+/// Mod+S, bound to Save. Word saves with it from a task pane's text box too (the Alt Text
+/// description, say), so it also runs while a pane's text field has the keyboard.
+pub(crate) fn is_save_shortcut(key: Key, m: Modifiers) -> bool {
+    key == Key::S && m.command && !m.shift && !m.alt
+}
+
+/// Whether Mod+S was pressed this frame; a pane's draft text box writes its text then, before
+/// [`global_shortcuts`] saves later in the same frame.
+pub(crate) fn save_pressed(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key, pressed: true, modifiers, .. } if is_save_shortcut(*key, *modifiers))))
+}
+
+/// Command shortcuts when the canvas isn't focused. While a text field has the keyboard only
+/// Save runs (outside dialogs): the field takes every other key, as Word's task panes do.
 pub fn global_shortcuts(app: &mut WordApp, ctx: &egui::Context) {
     // Customize Keyboard records the keys pressed; they never run commands meanwhile.
-    if app.canvas.focused || ctx.egui_wants_keyboard_input() || matches!(app.dialog, Some(crate::dialogs::Dialog::CustomizeKeyboard { .. })) {
+    if app.canvas.focused || matches!(app.dialog, Some(crate::dialogs::Dialog::CustomizeKeyboard { .. })) {
+        return;
+    }
+    let in_text_field = ctx.egui_wants_keyboard_input();
+    if in_text_field && app.dialog.is_some() {
         return;
     }
     let events = ctx.input(|i| i.events.clone());
     for e in events {
         if let egui::Event::Key { key, pressed: true, modifiers, .. } = e {
+            if in_text_field {
+                if is_save_shortcut(key, modifiers) && bound_command(app, key, modifiers).as_deref() == Some("file.save") {
+                    let _ = app.run("file.save", json!({}));
+                }
+                continue;
+            }
             if leave_full_screen(app, key, modifiers, false) {
                 continue;
             }

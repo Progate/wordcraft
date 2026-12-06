@@ -138,7 +138,8 @@ fn still_selected(app: &WordApp, pos: &Pos) -> bool {
 }
 
 /// A text box editing `current`; the draft lives in egui memory while it has focus (frame-local
-/// buffers lose keystrokes). Returns the new text when editing ends with a change.
+/// buffers lose keystrokes). Returns the new text when editing ends with a change, or when Mod+S
+/// is pressed in it: the save that shortcut runs later in the frame then has the text.
 fn draft_box(ui: &mut Ui, key: impl std::hash::Hash + std::fmt::Debug, current: &str, enabled: bool, multiline: bool) -> Option<String> {
     let key = egui::Id::new(key);
     let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| current.to_string());
@@ -147,7 +148,7 @@ fn draft_box(ui: &mut Ui, key: impl std::hash::Hash + std::fmt::Debug, current: 
     if r.changed() {
         ui.data_mut(|d| d.insert_temp(key, text.clone()));
     }
-    if r.lost_focus() {
+    if r.lost_focus() || (r.has_focus() && crate::keys::save_pressed(ui.ctx())) {
         ui.data_mut(|d| d.remove::<String>(key));
         return (text != current).then_some(text);
     }
@@ -155,4 +156,62 @@ fn draft_box(ui: &mut Ui, key: impl std::hash::Hash + std::fmt::Debug, current: 
         ui.data_mut(|d| d.remove::<String>(key));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+    use serde_json::json;
+    use wordcraft_doc::para::{InlineObject, OBJ};
+    use wordcraft_doc::{Document, Pos};
+
+    use crate::{Services, WordApp};
+
+    /// Ctrl+S typed in the Alt Text pane's description saves, with the description it holds
+    /// (it did nothing: the pane's text box kept the shortcut from the document).
+    #[test]
+    fn ctrl_s_in_the_alt_text_box_saves_the_description() {
+        let got: std::rc::Rc<std::cell::RefCell<Vec<(String, Vec<u8>)>>> = Default::default();
+        let sink = got.clone();
+        let services = Services {
+            download: Some(Box::new(move |n: &str, b: &[u8]| {
+                sink.borrow_mut().push((n.to_string(), b.to_vec()));
+                Ok(())
+            })),
+            ..Default::default()
+        };
+        let mut a = WordApp::new(wordcraft_engine::Session::new(Document::new()), services);
+        a.session.path = Some("alt.docx".into());
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(4, 2, image::Rgba([200, 30, 30, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        a.session.doc.media.insert("m".into(), std::sync::Arc::new(png));
+        let pic =
+            InlineObject::Image { media: "m".into(), w: 100.0, h: 50.0, alt: String::new(), float: Default::default(), crop: [0.0; 4], ole: None };
+        a.session.doc.insert_object(&Pos::body(0, 0), pic, &Default::default()).unwrap();
+        a.run("select.range", json!({"anchor": Pos::body(0, 0), "focus": Pos::body(0, OBJ.len_utf8())})).unwrap();
+        a.run("view.altTextPane", json!({"value": true})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        h.run_steps(4);
+        h.get_by_role(Role::MultilineTextInput).click();
+        h.run_steps(2);
+        h.get_by_role(Role::MultilineTextInput).type_text("A red square");
+        h.run_steps(2);
+        assert!(got.borrow().is_empty());
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+        h.run_steps(2);
+        let (_, bytes) = got.borrow_mut().pop().expect("Ctrl+S saved");
+        let back = wordcraft_engine::io::open_bytes("alt.docx", &bytes).unwrap();
+        let alt = back.para_at(&Pos::body(0, 0)).and_then(|p| p.object_at(0)).map(|o| o.alt_text().to_string());
+        assert_eq!(alt.as_deref(), Some("A red square"));
+    }
 }
