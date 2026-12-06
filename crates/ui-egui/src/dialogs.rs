@@ -1494,7 +1494,13 @@ pub fn show(app: &mut WordApp, ctx: &egui::Context) {
         close |= crate::window_close::show(ctx, &shown.response, &Tokens::get(ctx));
     }
     if close {
-        app.canvas.want_focus = true;
+        // The keyboard goes back to the page in this pass: with only `want_focus`, the page took
+        // it a frame later, and a key pressed in that frame (Down right after OK) was dropped.
+        if app.dialog.is_none() {
+            app.give_page_the_keyboard(ctx);
+        } else {
+            app.canvas.want_focus = true;
+        }
     } else {
         app.dialog = Some(d);
     }
@@ -4033,6 +4039,31 @@ mod tests {
     use wordcraft_doc::Pos;
     use wordcraft_doc::props::Align;
     use wordcraft_engine::Session;
+
+    /// The first key pressed right after a dialog's OK reaches the page: the page took the
+    /// keyboard back a frame after the dialog closed, so a Down arrow in that frame was dropped.
+    #[test]
+    fn the_first_key_after_a_dialogs_ok_reaches_the_page() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = WordApp::new(Session::new(wordcraft_doc::Document::from_text("one\ntwo\nthree")), crate::Services::default());
+        a.run("caret.set", json!({"pos": Pos::body(0, 0)})).unwrap();
+        a.run("ui.dialog", json!({"name": "paragraph"})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        h.run_steps(4);
+        h.get_all_by_role_and_label(egui::accesskit::Role::Button, "OK").last().expect("the dialog's OK").click();
+        h.step();
+        assert!(h.state().dialog.is_none(), "OK closes the dialog");
+        h.key_press(egui::Key::ArrowDown);
+        h.step();
+        assert_eq!(h.state().session.sel.focus.path.last(), 1, "Down moved the caret to the next paragraph");
+    }
 
     /// Go To's page box (#712): a number, +n / -n from the current page (a typographic minus
     /// too), empty for the next page; anything else is refused.
