@@ -2788,3 +2788,6 @@ template	Letter	Thư
 	Border	Viền
 	Open a document first	Hãy mở một tài liệu trước
 	Placeholder Text	Văn bản chỗ dành sẵn
+
+# #3013: Insert Table of Figures
+	Include label and number	Bao gồm nhãn và số

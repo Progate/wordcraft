@@ -2748,3 +2748,6 @@ preview	Title	Naslov
 	Border	Obrub
 	Open a document first	Najprije otvorite dokument
 	Placeholder Text	Tekst rezerviranog mjesta
+
+# #3013: Insert Table of Figures
+	Include label and number	Uključi oznaku i broj

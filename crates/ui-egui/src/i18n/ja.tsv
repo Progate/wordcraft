@@ -2393,3 +2393,6 @@
 	Footnote Reference	脚注参照
 	Endnote Text	文末脚注文字列
 	Endnote Reference	文末脚注参照
+
+# #3013: Insert Table of Figures
+	Include label and number	ラベルと番号を含める
