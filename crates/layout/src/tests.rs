@@ -13029,6 +13029,7 @@ fn enclosed_characters_draw_a_shape_around_the_text() {
 #[test]
 fn a_field_result_mixing_scripts_draws_each_glyph_in_its_own_face() {
     use wordcraft_doc::eq::{EncloseShape, EncloseStyle, Enclosure};
+    crate::test_fonts();
     if wordcraft_fonts::FontDb::global().fallback_for('図', 0).is_none() {
         eprintln!("skipped: no Japanese font installed");
         return;
