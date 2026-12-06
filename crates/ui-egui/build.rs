@@ -130,6 +130,11 @@ fn with_fork_rows(fork: &std::path::Path, code: &str, app: std::path::PathBuf) -
         }
     }
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join(format!("wordcraft-{code}.tsv"));
+    // Rewritten only when it changes: the font subsetting watches it, and a fresh write every build
+    // would make the crate rebuild every time.
+    if std::fs::read_to_string(&out).is_ok_and(|held| held == merged) {
+        return out;
+    }
     match std::fs::write(&out, merged) {
         Ok(()) => out,
         Err(e) => {
