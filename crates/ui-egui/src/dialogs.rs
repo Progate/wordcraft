@@ -4501,7 +4501,11 @@ mod tests {
             }
         });
         let p = props(&app);
-        assert_eq!((p.bidi, p.align, p.indent_left, p.indent_right), (Some(false), Some(Align::Right), Some(0.0), Some(72.0)));
+        assert_eq!(
+            (p.bidi, p.align, p.indent_left, p.indent_right),
+            (Some(false), Some(Align::Right), None, Some(72.0)),
+            "a start indent back at the style's 0 pt leaves no direct indent"
+        );
     }
 
     /// Switching the Paragraph dialog's tabs re-centred it, so the tab strip jumped up and down
