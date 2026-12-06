@@ -17,5 +17,14 @@ pub(crate) use ime::report_editor;
 use ime::{ImeProof, MAX_IME_COMMIT_BYTES, MAX_IME_PREEDIT_BYTES, classify_ime_proof};
 pub use shortcuts::{combo, key_name};
 
+/// Whether Mod+S (Save) was pressed this pass. Word saves with it from a task pane's text box too
+/// (the Alt Text description), where the framework keeps the keys for the text box; the pane then
+/// writes its text and saves ([`crate::a11y_pane::alt_text`]).
+pub(crate) fn save_pressed(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        i.events.iter().any(|e| matches!(e, egui::Event::Key { key: Key::S, pressed: true, modifiers, .. } if modifiers.command && !modifiers.shift && !modifiers.alt))
+    })
+}
+
 #[cfg(test)]
 mod tests;

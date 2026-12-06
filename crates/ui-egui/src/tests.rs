@@ -507,6 +507,16 @@ struct InputRow {
 fn input_dialog_opens_for_users_and_never_for_scripts() {
     let csv = json!({"csv": "First Name,City\nAda,London"});
     let rows = vec![
+        // Format Page Numbers from command search (#1113); a script's plain call changes nothing and
+        // answers with the section.
+        InputRow {
+            command: "layout.pageNumberFormat",
+            params: json!({}),
+            setup: vec![],
+            dialog: "pageNumbers",
+            scripts: ForScripts::Data,
+            applies_with: Some(json!({"format": "upperRoman", "start": 3})),
+        },
         InputRow {
             command: "insert.icon",
             params: json!({}),

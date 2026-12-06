@@ -1284,6 +1284,8 @@ fn input_dialog_other(id: &str, params: &Value) -> Option<&'static str> {
         "file.protect" | "review.restrict" if no_settings(params) => Some("restrictEditing"),
         "fields.setCode" if !has_value(params, "code") => Some("editFieldCode"),
         "picture.size" if no_settings(params) => Some("pictureSize"),
+        // Format Page Numbers from command search shows its dialog, as the ribbon item does (#1113).
+        "layout.pageNumberFormat" if no_settings(params) => Some("pageNumbers"),
         "list.define" if params.get("levels").is_none() => Some("defineList"),
         "review.trackingOptions" if no_settings(params) => Some("trackChangesOptions"),
         "review.compare" if !has_value(params, "path") && !has_value(params, "text") => Some("compare"),

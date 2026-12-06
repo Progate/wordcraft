@@ -682,7 +682,8 @@ fn paragraph_dialog_sets_first_line_and_hanging_indents() {
     apply_paragraph(&mut h, |f| f.special = Some(SpecialIndent::FirstLine));
     assert_eq!(props(h.state()).indent_first, Some(54.0), "First line by the same size");
     apply_paragraph(&mut h, |f| f.special = Some(SpecialIndent::None));
-    assert_eq!(props(h.state()).indent_first, Some(0.0), "(none) takes the indent away");
+    // Back at the style's 0 pt, no direct indent is left (as Word writes no `w:ind` for it).
+    assert_eq!(props(h.state()).indent_first, None, "(none) takes the indent away");
 }
 
 /// The Special box opens from the paragraph: a first-line indent above 0 shows First line by its
@@ -758,7 +759,11 @@ fn paragraph_dialog_changes_direction() {
     // A new direction alone keeps the alignment and indents where the dialog shows them.
     apply_paragraph(&mut h, |f| f.direction = Some(Some(ParagraphDirection::LeftToRight)));
     let p = props(h.state());
-    assert_eq!((p.bidi, p.align, p.indent_left, p.indent_right), (Some(false), Some(Align::Right), Some(0.0), Some(72.0)));
+    assert_eq!(
+        (p.bidi, p.align, p.indent_left, p.indent_right),
+        (Some(false), Some(Align::Right), None, Some(72.0)),
+        "a start indent back at the style's 0 pt leaves no direct indent"
+    );
 }
 
 // ---------------------------------------------------------------- Font
@@ -3072,4 +3077,20 @@ fn manage_styles_opens_on_caret_style() {
 
     open_named(&mut h, "manageStyles", json!({"style": "Heading1"}));
     assert_eq!(fields_of(h.state(), "manageStyles")["selected"], "Heading1", "explicit style param still overrides caret style");
+}
+
+/// The first key pressed right after a dialog's OK reaches the page (staging QA: a Down arrow in the
+/// frame after OK was dropped while the page took the keyboard back).
+#[test]
+fn the_first_key_after_a_dialogs_ok_reaches_the_page() {
+    let mut app = app_with("one\ntwo\nthree");
+    app.run("caret.set", json!({"pos": Pos::body(0, 0)})).unwrap();
+    let mut h = app_harness(app);
+    h.run_steps(4);
+    open_named(&mut h, "paragraph", json!({}));
+    press(&mut h, "OK");
+    assert!(!is_open(h.state(), "paragraph"), "OK closes the dialog");
+    h.key_press(egui::Key::ArrowDown);
+    h.step();
+    assert_eq!(h.state().session.sel.focus.path.last(), 1, "Down moved the caret to the next paragraph");
 }

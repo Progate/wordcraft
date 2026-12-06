@@ -159,8 +159,58 @@ pub(super) fn set_props(s: &mut Session, v: &Value) -> CmdResult {
         if l || r || f {
             s.doc.para_mut(story, &path)?.props.cancel_char_indents(l, r, f);
         }
+        drop_inherited_indents(s, story, &path);
     }
     sel_result(s)
+}
+
+/// Direct indents equal to what the paragraph's style gives drop out, so the paragraph keeps no
+/// `w:ind` for them: Word writes none when an indent is set back to the style's (a left indent
+/// set back to 0 pt in a Normal paragraph left `<w:ind w:left="0"/>` behind). A list
+/// paragraph keeps them, its list level's indents coming between the style and the paragraph.
+pub(super) fn drop_inherited_indents(s: &mut Session, story: wordcraft_doc::StoryRef, path: &wordcraft_doc::Path) {
+    let Some(para) = s.doc.para(story, path) else { return };
+    let props = para.props.clone();
+    if props.numbering.is_some() || s.doc.styles.resolve_para(&props).numbering.is_some() {
+        return;
+    }
+    let base = s.doc.styles.resolve_para(&ParaProps {
+        indent_left: None,
+        indent_right: None,
+        indent_first: None,
+        indent_left_chars: None,
+        indent_right_chars: None,
+        indent_first_chars: None,
+        ..props.clone()
+    });
+    // A 0-character indent only cancels one the style gives in characters
+    // (`cancel_char_indents`): with none to cancel it goes too.
+    let same = |direct: Option<f32>, chars: Option<f32>, inherited: f32, inherited_chars: f32| {
+        direct.is_some_and(|x| (x - inherited).abs() < 0.01) && chars.is_none_or(|c| c == 0.0) && inherited_chars == 0.0
+    };
+    let (l, r, f) = (
+        same(props.indent_left, props.indent_left_chars, base.indent_left, base.indent_chars[0]),
+        same(props.indent_right, props.indent_right_chars, base.indent_right, base.indent_chars[1]),
+        same(props.indent_first, props.indent_first_chars, base.indent_first, base.indent_chars[2]),
+    );
+    if !(l || r || f) {
+        return;
+    }
+    if let Ok(para) = s.doc.para_mut(story, path) {
+        if l {
+            para.props.indent_left = None;
+            para.props.indent_left_chars = None;
+        }
+        if r {
+            para.props.indent_right = None;
+            para.props.indent_right_chars = None;
+        }
+        if f {
+            para.props.indent_first = None;
+            para.props.indent_first_chars = None;
+        }
+        para.touch();
+    }
 }
 
 /// A list item that moves to another level takes that level's indents: a direct indent (a ruler

@@ -19,7 +19,7 @@ mod tabs_borders;
 mod tools;
 
 pub(super) use format::drop_direct_indents;
-use format::{align, asian_typography, cur, direction, line_spacing, ls, set_align, set_props, tog};
+use format::{align, asian_typography, cur, direction, drop_inherited_indents, line_spacing, ls, set_align, set_props, tog};
 pub use format::{cur as selection_para, fmt, indent, outdent};
 pub use lists::{ListButtons, list_buttons, manage_list, touch_all};
 use lists::{list, restart_numbering};
@@ -92,7 +92,12 @@ pub fn specs() -> Vec<CommandSpec> {
                     p.indent_first = Some(x.clamp(-1584.0, 1584.0));
                 }
                 p.cancel_char_indents(l.is_some(), r.is_some(), f.is_some());
-            })
+            })?;
+            let story = s.sel.focus.story;
+            for path in crate::cmd::selected_paths(s) {
+                drop_inherited_indents(s, story, &path);
+            }
+            sel_result(s)
         })
         .params(r#"{"left"?: pt, "right"?: pt, "firstLine"?: pt (negative = hanging)}"#),
         CommandSpec::new("para.lineSpacing", "Line and Paragraph Spacing", "Home › Paragraph", line_spacing)

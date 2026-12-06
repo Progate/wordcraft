@@ -103,9 +103,29 @@ pub fn alt_text(app: &mut WordApp, ui: &mut Ui) {
     if let Some((pos, obj)) = wordcraft_engine::cmd::objects::selected(&app.session) {
         let current = AltText::new(obj.alt_text()).decorative(obj.is_decorative());
         let mut out = None;
+        let mut save = false;
         Stack::new().show(ui, |ui, _| {
             craft::ui::display::Text::new(tl!("Describe what this object shows, for people who can't see it.")).show(ui);
-            out = AltTextField::new(tl!("Description:"), Bind::given(current.clone())).show(ui).events.committed().cloned();
+            let events = AltTextField::new(tl!("Description:"), Bind::given(current.clone())).show(ui).events;
+            out = events.committed().cloned();
+            // The text being typed, until the edit commits or is cancelled: Ctrl+S in the box writes
+            // it and saves (staging QA: the box kept Ctrl+S from the document, and the typed text
+            // only reached the document when the box lost focus).
+            let draft = ui.scope_id().with("wordcraft-alt-text-draft");
+            match (&out, events.last()) {
+                (Some(_), _) | (None, Some(craft::behavior::EditEvent::Cancel { .. })) => ui.ctx().data_mut(|d| d.remove::<AltText>(draft)),
+                (None, Some(_)) => {
+                    if let Some(v) = events.value() {
+                        let v = v.clone();
+                        ui.ctx().data_mut(|d| d.insert_temp(draft, v));
+                    }
+                }
+                (None, None) => {}
+            }
+            if out.is_none() && crate::keys::save_pressed(ui.ctx()) {
+                out = ui.ctx().data_mut(|d| d.remove_temp::<AltText>(draft));
+                save = out.is_some();
+            }
             craft::ui::display::Text::new(tl!("Decorative objects only add visual interest: screen readers skip them.")).show(ui);
         });
         // An edit that lands after the selection moved belongs to no object.
@@ -123,6 +143,9 @@ pub fn alt_text(app: &mut WordApp, ui: &mut Ui) {
                 let decorative = matches!(new.decorative, craft::behavior::Mixed::Same(true));
                 let _ = app.run("object.altText", json!({"decorative": decorative}));
             }
+        }
+        if save {
+            let _ = app.run("file.save", json!({}));
         }
         return;
     }
@@ -233,5 +256,32 @@ mod tests {
         assert!(!still_selected(h.state(), &pos), "the caret moved off the object");
         h.run_steps(3);
         assert_eq!(h.state().session.undo_depth(), depth, "an edit that lands after the selection moved writes nothing");
+    }
+
+    /// Ctrl+S typed in the Alt Text pane's description saves, with the description it holds
+    /// (staging QA: the pane's text box kept the shortcut from the document).
+    #[test]
+    fn ctrl_s_in_the_alt_text_box_saves_the_description() {
+        use wordcraft_doc::{Document, Pos};
+        let dir = std::env::temp_dir().join(format!("wordcraft-alt-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("alt.docx");
+        let mut app = WordApp::new(wordcraft_engine::Session::new(Document::new()), crate::Services::default());
+        app.run("insert.shape", json!({"kind": "ellipse"})).unwrap();
+        app.run("file.saveAs", json!({"path": path.to_string_lossy()})).unwrap();
+        let saved = std::fs::read(&path).unwrap();
+        app.session.dirty = true;
+        let mut h = harness(app);
+        h.get_by_role_and_label(Role::MultilineTextInput, "Description:").click();
+        h.run_steps(2);
+        h.get_by_role_and_label(Role::MultilineTextInput, "Description:").type_text("A red circle");
+        h.run_steps(2);
+        assert_eq!(std::fs::read(&path).unwrap(), saved, "nothing saved before Ctrl+S");
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
+        h.run_steps(3);
+        let back = wordcraft_engine::io::open_bytes("alt.docx", &std::fs::read(&path).unwrap()).unwrap();
+        let alt = back.para_at(&Pos::body(0, 0)).and_then(|p| p.object_at(0)).map(|o| o.alt_text().to_string());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(alt.as_deref(), Some("A red circle"), "Ctrl+S saved the description");
     }
 }
