@@ -684,11 +684,6 @@ fn system_offset_secs(unix: u64) -> i64 {
     if west_min.is_finite() && west_min.abs() <= 26.0 * 60.0 { -(west_min as i64) * 60 } else { 0 }
 }
 
-/// Other wasm targets (WASI) have neither chrono's clock nor a browser: UTC.
-#[cfg(all(target_arch = "wasm32", not(target_os = "unknown")))]
-fn system_offset_secs(_unix: u64) -> i64 {
-    0
-}
 
 /// The local civil date and time now: see [`local_civil`].
 pub fn local_now() -> (i64, u32, u32, (u32, u32, u32), i64) {

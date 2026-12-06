@@ -152,9 +152,9 @@ impl WordApp {
         match picked {
             Picked::Cancelled => Some(self.finish_pick(d.after, None)),
             Picked::Unavailable(cause) => {
-                #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+                #[cfg(not(target_arch = "wasm32"))]
                 self.status(craft::dialogs::ui::UnavailableWords::default().sentence(&cause));
-                #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+                #[cfg(target_arch = "wasm32")]
                 self.status(format!("No file dialog can open: {cause}"));
                 Some(self.finish_pick(d.after, None))
             }
