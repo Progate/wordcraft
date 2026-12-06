@@ -89,6 +89,7 @@
 	Color only	色のみ
 	Compress punctuation at the start of a line	行頭の約物を詰める
 	Continue without restoring	復元せずに続行
+	Continue from previous section	前のセクションから続ける
 	Couldn't make WordCraft the default: {error}	WordCraft を既定のアプリにできませんでした: {error}
 	Couldn't save {name}, so it is still open and nothing was lost: {error}	{name} を保存できませんでした。文書は開いたままで、内容は失われていません: {error}
 	Crop on the page works on unturned pictures: set Rotation to 0° first, or use the crop boxes	ページ上のトリミングは回転していない図で使えます。先に回転を 0° にするか、トリミングの欄を使ってください
@@ -172,6 +173,8 @@
 	Select a place in this document:	このドキュメント内の場所を選択してください:
 	Sepia	セピア
 	Sharpen	シャープ
+	Page Number Format	ページ番号の書式
+	Page numbering	ページ番号
 	Show alignment guides when moving pictures and shapes	画像や図形を移動するときに配置ガイドを表示する
 	Moved objects snap to the page's edges and centre, the margins and other objects. Hold Alt to move freely.	移動したオブジェクトは、ページの端と中央、余白、ほかのオブジェクトに吸着します。Alt キーを押しながら移動すると自由に動かせます。
 	Page display	ページの表示
