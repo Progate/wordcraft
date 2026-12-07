@@ -2762,3 +2762,4 @@ preview	Title	Naslov
 	Close the file picker, then check your work again.	Zatvorite okvir za odabir datoteke, a zatim ponovno provjerite svoj rad.
 	Finish the text you are composing, then check your work again.	Dovršite unos teksta, a zatim ponovno provjerite svoj rad.
 	AutoSave couldn't write the document: {error}	Automatsko spremanje nije moglo zapisati dokument: {error}
+	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	Ova je datoteka promijenjena u drugom prozoru pa je automatsko spremanje zaustavljeno. Spremite (Ctrl+S) da biste je prebrisali.

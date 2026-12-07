@@ -611,6 +611,12 @@ pub struct WordApp {
     started: bool,
     /// 開いた文書が持っていた読み取り専用の印と、その文書の `document_id`（[`AutoSaveBlock::ReadOnly`]）。
     read_only_open: Option<(u64, wordcraft_engine::io::ReadOnlyMarks)>,
+    /// 自動保存が止まった理由（書き込みの失敗・ほかの窓での変更）。学習者がスイッチでオフにしたのとは分けて持ち、
+    /// 文書を入れ替える・自分で保存する・もう一度書けると消える（[`AutoSaveBlock::Failed`]・[`AutoSaveBlock::ChangedElsewhere`]）。
+    autosave_stop: Option<AutoSaveStop>,
+    /// 今の文書のファイルを最後に読んだ・書いたときの印（更新時刻と大きさ）。自動保存で書く前に今のファイルと比べ、
+    /// ほかのプロセス（同じファイルを開いた別の窓）が書き換えていたら上書きしない。
+    disk_mark: Option<(std::path::PathBuf, FileMark)>,
     /// The tab shown before the Equation tab came up (restored when editing ends).
     pub(crate) equation_prev_tab: Option<String>,
     /// SmartArt Text Pane: the item last focused (Promote, Demote and Add Shape act on it) and
@@ -734,6 +740,8 @@ impl WordApp {
             autosave_covered: Vec::new(),
             started: false,
             read_only_open: None,
+            autosave_stop: None,
+            disk_mark: None,
             equation_prev_tab: None,
             smart_art_item: None,
             smart_art_typing: None,
@@ -1095,6 +1103,9 @@ impl WordApp {
             && v.get("path").and_then(Value::as_str).map(std::path::Path::new) == self.session.path.as_deref()
             && let Some(path) = self.session.path.clone()
         {
+            // 自分で保存した（Ctrl+S・名前を付けて保存）ら、ほかの窓での変更も上書きしたので、印を取り直して自動保存を再開する
+            self.autosave_stop = None;
+            self.remember_disk_mark();
             let saved_as = old_path.as_ref() != Some(&path);
             if !self.cloud_autosave || self.autosave_covered.contains(&path) || (saved_as && (old_covered || old_path.is_none())) {
                 self.cover_for_autosave(path.clone());
@@ -1114,6 +1125,7 @@ impl WordApp {
                     self.cover_for_autosave(path);
                 }
             }
+            self.remember_disk_mark();
             let old = old.to_string_lossy();
             self.ui.recent.retain(|r| *r != old);
         }
@@ -2216,7 +2228,11 @@ impl WordApp {
             }
             return Some(AutoSaveBlock::NotSavedHere);
         }
-        None
+        match &self.autosave_stop {
+            Some(AutoSaveStop::Failed(error)) => Some(AutoSaveBlock::Failed { error: error.clone() }),
+            Some(AutoSaveStop::ChangedElsewhere) => Some(AutoSaveBlock::ChangedElsewhere),
+            None => None,
+        }
     }
 
     /// Whether AutoSave covers the document: it is on and nothing blocks it ([`Self::autosave_block`]).
@@ -2269,7 +2285,12 @@ impl WordApp {
     ///
     /// @return 書けた・書くものが無かったら Ok。書けなかったら学習者に見せる日本語の理由
     pub fn flush_autosave(&mut self) -> Result<(), String> {
-        if !self.autosaves() || !(self.session.dirty || panes::has_comment_drafts(self)) {
+        if !self.autosave || !(self.session.dirty || panes::has_comment_drafts(self)) {
+            return Ok(());
+        }
+        // 学習者がオフにした・対象でない文書は書かずに Ok。止まっている（書き込みの失敗・ほかの窓での変更）ときは、
+        // 未保存の編集が残っているので Ok にせず、下でもう一度書いてみるか理由を返す
+        if !matches!(self.autosave_block(), None | Some(AutoSaveBlock::Failed { .. } | AutoSaveBlock::ChangedElsewhere)) {
             return Ok(());
         }
         if let Some(hold) = self.autosave_hold() {
@@ -2284,7 +2305,12 @@ impl WordApp {
         if !self.session.dirty {
             return Ok(());
         }
-        self.write_autosave().map_err(|e| i18n::fmt(tl!("AutoSave couldn't write the document: {error}"), &[("error", &e.to_string())]))
+        // 書き込みに失敗して止まっていたなら、もう一度書いてみる（書けたら `write_autosave` が自動保存を再開する）。
+        // ほかの窓で変わったファイルは、学習者が Ctrl+S で上書きを選ぶまで書かない（`write_autosave` が比べて断る）
+        self.write_autosave().map_err(|stop| match stop {
+            AutoSaveStop::Failed(error) => i18n::fmt(tl!("AutoSave couldn't write the document: {error}"), &[("error", &error)]),
+            AutoSaveStop::ChangedElsewhere => AutoSaveBlock::ChangedElsewhere.reason(),
+        })
     }
 
     /// BrowserOS（`cloud_autosave`）で、文書を閉じる・入れ替える前に、自動保存している文書の待っている分を書く。
@@ -2323,9 +2349,26 @@ impl WordApp {
     /// 文書が入れ替わった（開く・新規・回復）。自動保存の許可はその文書について決め直す。
     fn document_replaced(&mut self) {
         self.autosave_path = self.covered_path();
+        self.autosave_stop = None;
+        self.remember_disk_mark();
         let marks = wordcraft_engine::io::read_only_marks(&self.session.doc);
         self.read_only_open = marks.any().then(|| (self.session.document_id(), marks));
         self.seen_rev = self.session.rev();
+    }
+
+    /// 今の文書のファイルの印（更新時刻と大きさ）を覚える。開いた・自分で書いた直後に呼ぶので、
+    /// 自分の書き込みで印が変わってもほかの窓での変更とは数えない。
+    fn remember_disk_mark(&mut self) {
+        self.disk_mark = self.session.path.as_ref().and_then(|p| FileMark::read(p).map(|m| (p.clone(), m)));
+    }
+
+    /// 今の文書のファイルが、最後に読んだ・書いたあとでほかのプロセスに書き換えられた（消された）か。
+    /// 印を取れていないファイル（まだディスクに無い文書など）は比べようがないので、変わっていないとみなす。
+    fn changed_elsewhere(&self) -> bool {
+        match (&self.disk_mark, &self.session.path) {
+            (Some((marked, mark)), Some(path)) if marked == path => FileMark::read(path) != Some(*mark),
+            _ => false,
+        }
     }
 
     /// 今の文書のパスが、BrowserOS で保存しなくても自動保存してよいファイルなら、そのパス。
@@ -2341,7 +2384,8 @@ impl WordApp {
     }
 
     /// AutoSave: write a saved document a moment after the last change. A failure is
-    /// shown in the status bar and turns AutoSave off for the file until the user saves it again.
+    /// shown in the status bar and stops AutoSave for the file until the user saves it again
+    /// (or [`Self::flush_autosave`] manages to write it).
     /// 編集が止まって [`AUTOSAVE_IDLE_MS`] たち、前の保存から `autosave_gap` たってから書く。
     /// 保存してはいけない最中（[`AutoSaveHold`]）は待ち、終わったら書く。
     fn autosave_tick(&mut self, now: f64) {
@@ -2357,18 +2401,35 @@ impl WordApp {
 
     /// 自動保存を今のパスへ書く。保存は描画と同じスレッドで走るので、写真の入った大きな文書で保存に時間が
     /// かかったときは、次の保存までの間をその 10 倍あけ（`autosave_gap`）、保存で固まる時間を全体の 1 割までに抑える。
-    fn write_autosave(&mut self) -> Result<(), String> {
+    ///
+    /// 書く前に、ファイルの印を最後に読んだ・書いたときと比べる。同じファイルを別の窓（別のプロセス）でも開いていると、
+    /// 片方が書いたあとにもう片方が古い中身で書き戻し、先の編集が黙って消える。変わっていたら書かずに自動保存を止め、
+    /// 状態欄に理由を出す（Microsoft 365 の「別の場所で変更された」）。上書きは学習者の Ctrl+S に任せる。
+    fn write_autosave(&mut self) -> Result<(), AutoSaveStop> {
+        if self.changed_elsewhere() {
+            log::warn!("AutoSave stopped: the file was changed by another process");
+            self.autosave_stop = Some(AutoSaveStop::ChangedElsewhere);
+            self.status(AutoSaveBlock::ChangedElsewhere.reason());
+            return Err(AutoSaveStop::ChangedElsewhere);
+        }
         let start = now_ms();
         let r = self.session.run("file.save", &json!({})).map(|_| ()).map_err(|e| e.to_string());
         let end = now_ms();
         self.last_autosave = end;
         self.autosave_gap = ((end - start) * 10.0).max(AUTOSAVE_MIN_GAP_MS);
-        if let Err(e) = &r {
-            log::warn!("AutoSave failed: {e}");
-            self.autosave_path = None;
-            self.status(i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", e)]));
+        match r {
+            Ok(()) => {
+                self.autosave_stop = None;
+                self.remember_disk_mark();
+                Ok(())
+            }
+            Err(e) => {
+                log::warn!("AutoSave failed: {e}");
+                self.autosave_stop = Some(AutoSaveStop::Failed(e.clone()));
+                self.status(i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", &e)]));
+                Err(AutoSaveStop::Failed(e))
+            }
         }
-        r
     }
 
     /// Read a Control-click as the right-click on macOS, then inject synthetic input events from
@@ -2681,6 +2742,32 @@ pub enum AutoSaveBlock {
     Opened,
     /// Word なら読み取り専用で開く文書（最終版・書き込みパスワード・読み取り専用の推奨）。Ctrl+S では保存でき、印は残る。
     ReadOnly { marks: wordcraft_engine::io::ReadOnlyMarks },
+    /// 自動保存の書き込みに失敗して止まっている。自分で保存するか、`flush_autosave` が書けると再開する。
+    Failed { error: String },
+    /// ファイルがほかの窓（別のプロセス）で書き換えられたので、自動保存を止めている。Ctrl+S で上書きすると再開する。
+    ChangedElsewhere,
+}
+
+/// 自動保存が止まった理由（[`WordApp::write_autosave`]）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AutoSaveStop {
+    Failed(String),
+    ChangedElsewhere,
+}
+
+/// ファイルの印: 大きさと更新時刻。読めなかった更新時刻（それを持たないファイルシステム）は `None` で、大きさだけで比べる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FileMark {
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+}
+
+impl FileMark {
+    /// `path` の今の印。ファイルが無い・読めないときは `None`。
+    fn read(path: &std::path::Path) -> Option<FileMark> {
+        let meta = std::fs::metadata(path).ok()?;
+        Some(FileMark { len: meta.len(), modified: meta.modified().ok() })
+    }
 }
 
 impl AutoSaveBlock {
@@ -2708,6 +2795,12 @@ impl AutoSaveBlock {
                     tl!("This document recommends opening it read-only")
                 };
                 i18n::fmt(tl!("{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes."), &[("why", why)])
+            }
+            AutoSaveBlock::Failed { error } => {
+                i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", error)])
+            }
+            AutoSaveBlock::ChangedElsewhere => {
+                tl!("This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.").to_string()
             }
         }
     }
@@ -7067,6 +7160,69 @@ mod tests {
         assert_eq!(a.flush_autosave(), Ok(()), "オフなら何もしない");
         assert!(a.session.dirty);
         assert!(!body_on_disk(&path).contains("Off "));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 自動保存の書き込みに失敗して止まったら flush_autosave は書けなかった理由を返し、
+    /// もう一度書けたら自動保存を再開する。利用者がオフにしたときの Ok とは分ける。
+    #[test]
+    fn flush_after_a_failed_autosave_retries_and_resumes() {
+        let dir = scratch("cloud-failed");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        a.disk_mark = None;
+        a.run("text.insert", json!({"text": "Kept "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(a.session.dirty);
+        assert!(matches!(a.autosave_block(), Some(AutoSaveBlock::Failed { .. })), "{:?}", a.autosave_block());
+        assert!(!a.autosaves());
+        let err = a.flush_autosave().unwrap_err();
+        assert!(err.starts_with("AutoSave couldn't write the document"), "{err}");
+
+        std::fs::remove_dir(&path).unwrap();
+        assert_eq!(a.flush_autosave(), Ok(()));
+        assert!(!a.session.dirty);
+        assert!(a.autosaves(), "書けたので自動保存を再開する");
+        assert!(body_on_disk(&path).contains("Kept Body"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 同じファイルを 2 つの窓で開いたとき 片方が書いたあとにもう片方の自動保存は古い中身で書き戻さず
+    /// 止まって理由を出す。Ctrl+S で上書きすると印を取り直して自動保存を再開する。
+    #[test]
+    fn autosave_does_not_overwrite_a_file_another_window_changed() {
+        let dir = scratch("cloud-two-windows");
+        let path = docx_on_disk(&dir, "Body");
+        let mut first = launched(&path);
+        let mut second = launched(&path);
+        first.run("text.insert", json!({"text": "First "})).unwrap();
+        first.autosave_tick(now_ms() + 10_000.0);
+        assert!(!first.session.dirty);
+        let written = std::fs::read(&path).unwrap();
+
+        second.run("text.insert", json!({"text": "Second "})).unwrap();
+        second.autosave_tick(now_ms() + 10_000.0);
+        assert_eq!(std::fs::read(&path).unwrap(), written, "ほかの窓の編集を消さない");
+        assert_eq!(second.autosave_block(), Some(AutoSaveBlock::ChangedElsewhere));
+        let why = AutoSaveBlock::ChangedElsewhere.reason();
+        assert_eq!(second.status_msg.as_ref().map(|(m, _)| m.clone()), Some(why.clone()));
+        assert_eq!(second.flush_autosave(), Err(why));
+        assert_eq!(std::fs::read(&path).unwrap(), written);
+
+        second.run("file.save", json!({})).unwrap();
+        assert!(body_on_disk(&path).contains("Second Body"));
+        assert!(second.autosaves(), "Ctrl+S のあとは再開する");
+        second.run("text.insert", json!({"text": "Again "})).unwrap();
+        second.autosave_tick(now_ms() + 20_000.0);
+        assert!(!second.session.dirty, "自分の書き込みで変わった印は数えない");
+        assert!(body_on_disk(&path).contains("Second Again Body"));
+
+        first.run("text.insert", json!({"text": "Late "})).unwrap();
+        first.autosave_tick(now_ms() + 20_000.0);
+        assert_eq!(first.autosave_block(), Some(AutoSaveBlock::ChangedElsewhere));
+        assert!(body_on_disk(&path).contains("Second Again Body"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

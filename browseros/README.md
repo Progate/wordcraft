@@ -47,6 +47,10 @@ holds what the WordCraft crates need to build and run there.
   Documents Word opens read-only (`_MarkAsFinal`, a password to modify or read-only recommended in
   `w:writeProtection`, read by `wordcraft_docx::read_only_marks`) are not autosaved; Ctrl+S still saves them and
   keeps the marks. Consecutive autosaves are spaced at least 5 s apart, or ten times as long as the last save took.
+  A failed autosave stops AutoSave for the document (not the switch): `flush_autosave` tries again and resumes it, or
+  returns why it couldn't write. Before each autosave the file's size and modification time are compared with what
+  WordCraft last read or wrote; when another process (the same file open in another window) changed it, AutoSave
+  stops instead of writing the older contents over it, and says so. Ctrl+S still overwrites it and resumes AutoSave.
 
 ## License
 

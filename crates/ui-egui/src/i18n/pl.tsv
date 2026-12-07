@@ -2772,3 +2772,4 @@ preview	Title	Tytuł
 	Close the file picker, then check your work again.	Zamknij okno wyboru pliku, a następnie ponownie sprawdź swoją pracę.
 	Finish the text you are composing, then check your work again.	Zakończ wprowadzanie tekstu, a następnie ponownie sprawdź swoją pracę.
 	AutoSave couldn't write the document: {error}	Autozapis nie mógł zapisać dokumentu: {error}
+	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	Ten plik został zmieniony w innym oknie, więc autozapis został zatrzymany. Zapisz (Ctrl+S), aby go nadpisać.
