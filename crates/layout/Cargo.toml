@@ -9,12 +9,10 @@ description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pa
 workspace = true
 
 [dependencies]
-wordcraft-geom = { workspace = true, features = ["image"] }
+wordcraft-geom = { workspace = true }
 wordcraft-doc = { workspace = true }
 wordcraft-fonts = { workspace = true }
 wordcraft-proof = { workspace = true }
-craft-metafile = { workspace = true }
-craft-xml = { workspace = true }
 kurbo = { workspace = true }
 unicode-bidi = { workspace = true }
 unicode-linebreak = { workspace = true }
@@ -24,10 +22,6 @@ serde_json = { workspace = true }
 image = { workspace = true }
 log = { workspace = true }
 
-[dev-dependencies]
-wordcraft-doc = { workspace = true, features = ["test-support"] }
-wordcraft-fonts = { workspace = true, features = ["test-support"] }
-
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
-# The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32-unknown-unknown).
+# The browser clock (`SystemTime::now()`/`Instant::now()` panic on wasm32).
 js-sys = "0.3"

@@ -2,16 +2,9 @@
 plan/
 /target
 /dist
-/corpus/*
-!/corpus/docx/
-/corpus/docx/*
-!/corpus/docx/README.md
+/corpus
 /log
 .DS_Store
 /.claude/
 /target-*/
 /craft-fonts/
-/.nightly-tools
-/.nightly-input
-/craft-i18n
-__pycache__/

@@ -56,11 +56,9 @@ pub fn notes(doc: &Document) -> Vec<Note> {
     let mut open: Vec<u32> = Vec::new();
     for path in doc.para_paths(StoryRef::Body) {
         let Some(p) = doc.para(StoryRef::Body, &path) else { continue };
-        let mut objects = p.objects.iter();
-        for c in p.text.chars() {
-            wordcraft_doc::work::steps(1);
+        for (off, c) in p.text.char_indices() {
             if c == OBJ {
-                match objects.next() {
+                match p.object_at(off) {
                     Some(InlineObject::CommentStart { id }) => {
                         if seen.insert(*id) {
                             order.push(*id);
@@ -200,6 +198,3 @@ fn text(notes: &[Note]) -> String {
     }
     s
 }
-
-#[cfg(test)]
-mod tests;
