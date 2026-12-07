@@ -12,6 +12,15 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(super) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_checked(path, bytes, || Ok(())).map(|_| ())
+}
+
+/// [`write`] that calls `check` once the new bytes are fully written and synchronized, right before
+/// they replace the destination; an error from `check` leaves the destination untouched. Returns the
+/// metadata of the file that replaced it, read from the prepared file itself (a rename keeps its size
+/// and modification time), so a write by another process just after the replacement isn't taken for
+/// ours.
+pub(super) fn write_checked(path: &Path, bytes: &[u8], check: impl FnOnce() -> io::Result<()>) -> io::Result<fs::Metadata> {
     let permissions = match fs::metadata(path) {
         Ok(meta) if meta.is_file() => Some(meta.permissions()),
         Ok(_) => None,
@@ -21,7 +30,7 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // A new document gets the usual mode (0666 less the umask); a replaced one keeps its own,
     // and its temporary file stays private until that mode is applied.
     let private = permissions.is_some();
-    let written = replace_with(path, private, |file| {
+    let written = replace_with(path, private, check, |file| {
         file.write_all(bytes)?;
         // WASI preview 1 has no file modes: `fchmod` always fails with ENOSYS there, so carrying the
         // old mode over would make every save over an existing document fail.
@@ -35,24 +44,40 @@ pub(super) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     written.map_err(explain)
 }
 
-fn replace_with(path: &Path, private: bool, prepare: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+fn replace_with(
+    path: &Path,
+    private: bool,
+    check: impl FnOnce() -> io::Result<()>,
+    prepare: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<fs::Metadata> {
     let mut temp = match Temporary::create(path, private) {
         Ok(temp) => temp,
         // macOS only lets an app write the file picked in the Save panel inside a protected
         // folder (Desktop, Documents, Downloads, iCloud Drive), not a sibling temporary file
         // (#2138); a read-only folder refuses it too.
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return create_directly(path, e, prepare),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return create_directly(path, e, check, prepare),
         Err(e) => return Err(e),
     };
     prepare(temp.file()?)?;
-    temp.commit(path)
+    let meta = temp.file()?.metadata()?;
+    // 比べてから置き換えるまでの一瞬は塞がない: BrowserOS（WASI preview 1）にはファイルのロックが無く、
+    // ほかのプロセスとの間でこの一瞬を閉じる手段が無い。組み立てと書き込みを先に済ませ、隙間をここだけにする
+    check()?;
+    temp.commit(path)?;
+    Ok(meta)
 }
 
 /// No temporary file may be created beside `path` (`refused` says why). A file that doesn't exist
 /// yet is created directly (there is no previous version to lose) and removed again if the save
 /// fails. Anything already at `path` is left untouched: overwriting it in place could destroy the
 /// only copy, so the error says how to save safely instead.
-fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
+fn create_directly(
+    path: &Path,
+    refused: io::Error,
+    check: impl FnOnce() -> io::Result<()>,
+    prepare: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<fs::Metadata> {
+    check()?;
     // `create_new` never opens an existing file or follows a link, so it can't touch one.
     let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(file) => file,
@@ -65,8 +90,9 @@ fn create_directly(path: &Path, refused: io::Error, prepare: impl FnOnce(&mut Fi
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "WordCraft can't create files in this folder.")),
         Err(e) => return Err(e),
     };
-    let Err(failed) = prepare(&mut file) else {
-        return Ok(());
+    let failed = match prepare(&mut file).and_then(|()| file.metadata()) {
+        Ok(meta) => return Ok(meta),
+        Err(e) => e,
     };
     drop(file);
     match fs::remove_file(path) {
@@ -207,10 +233,15 @@ mod tests {
             let d = Scratch::new();
             let path = d.target();
             fs::write(&path, b"Original bytes.").unwrap();
-            let err = replace_with(&path, true, |file| {
-                file.write_all(if partial { b"Partial" } else { b"Complete replacement bytes." })?;
-                Err(io::Error::other("injected preparation failure"))
-            })
+            let err = replace_with(
+                &path,
+                true,
+                || Ok(()),
+                |file| {
+                    file.write_all(if partial { b"Partial" } else { b"Complete replacement bytes." })?;
+                    Err(io::Error::other("injected preparation failure"))
+                },
+            )
             .unwrap_err();
             assert!(err.to_string().contains("injected"));
             assert_eq!(fs::read(&path).unwrap(), b"Original bytes.");
@@ -293,10 +324,15 @@ mod tests {
         let path = d.target();
         fs::write(&path, b"Original bytes.").unwrap();
         let Some(result) = in_read_only(&d.0, || {
-            replace_with(&path, true, |file| {
-                file.write_all(b"Partial")?;
-                Err(io::Error::other("injected partial write failure"))
-            })
+            replace_with(
+                &path,
+                true,
+                || Ok(()),
+                |file| {
+                    file.write_all(b"Partial")?;
+                    Err(io::Error::other("injected partial write failure"))
+                },
+            )
         }) else {
             return;
         };
@@ -325,7 +361,7 @@ mod tests {
         let d = Scratch::new();
         let path = d.target();
         let refused = io::Error::from(io::ErrorKind::PermissionDenied);
-        create_directly(&path, refused, |file| file.write_all(b"New document.")).unwrap();
+        create_directly(&path, refused, || Ok(()), |file| file.write_all(b"New document.")).unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"New document.");
         assert_eq!(fs::read_dir(&d.0).unwrap().count(), 1);
     }
@@ -335,10 +371,15 @@ mod tests {
         let d = Scratch::new();
         let path = d.target();
         let refused = io::Error::from(io::ErrorKind::PermissionDenied);
-        let err = create_directly(&path, refused, |file| {
-            file.write_all(b"Partial")?;
-            Err(io::Error::other("injected"))
-        })
+        let err = create_directly(
+            &path,
+            refused,
+            || Ok(()),
+            |file| {
+                file.write_all(b"Partial")?;
+                Err(io::Error::other("injected"))
+            },
+        )
         .unwrap_err();
         assert!(err.to_string().contains("injected"));
         assert!(!path.exists());
@@ -353,10 +394,15 @@ mod tests {
         fs::write(&path, b"Original bytes.").unwrap();
         let refused = io::Error::from(io::ErrorKind::PermissionDenied);
         let mut ran = false;
-        let err = create_directly(&path, refused, |file| {
-            ran = true;
-            file.write_all(b"New")
-        })
+        let err = create_directly(
+            &path,
+            refused,
+            || Ok(()),
+            |file| {
+                ran = true;
+                file.write_all(b"New")
+            },
+        )
         .unwrap_err();
         assert!(!ran);
         assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);

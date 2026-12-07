@@ -614,9 +614,6 @@ pub struct WordApp {
     /// 自動保存が止まった理由（書き込みの失敗・ほかの窓での変更）。学習者がスイッチでオフにしたのとは分けて持ち、
     /// 文書を入れ替える・自分で保存する・もう一度書けると消える（[`AutoSaveBlock::Failed`]・[`AutoSaveBlock::ChangedElsewhere`]）。
     autosave_stop: Option<AutoSaveStop>,
-    /// 今の文書のファイルを最後に読んだ・書いたときの印（更新時刻と大きさ）。自動保存で書く前に今のファイルと比べ、
-    /// ほかのプロセス（同じファイルを開いた別の窓）が書き換えていたら上書きしない。
-    disk_mark: Option<(std::path::PathBuf, FileMark)>,
     /// The tab shown before the Equation tab came up (restored when editing ends).
     pub(crate) equation_prev_tab: Option<String>,
     /// SmartArt Text Pane: the item last focused (Promote, Demote and Add Shape act on it) and
@@ -741,7 +738,6 @@ impl WordApp {
             started: false,
             read_only_open: None,
             autosave_stop: None,
-            disk_mark: None,
             equation_prev_tab: None,
             smart_art_item: None,
             smart_art_typing: None,
@@ -1103,9 +1099,9 @@ impl WordApp {
             && v.get("path").and_then(Value::as_str).map(std::path::Path::new) == self.session.path.as_deref()
             && let Some(path) = self.session.path.clone()
         {
-            // 自分で保存した（Ctrl+S・名前を付けて保存）ら、ほかの窓での変更も上書きしたので、印を取り直して自動保存を再開する
+            // 自分で保存した（Ctrl+S・名前を付けて保存）ら、ほかの窓での変更も上書きしたので自動保存を再開する。
+            // 書いたファイルの印は `file.save` が `Session::disk_stamp` に覚え直している
             self.autosave_stop = None;
-            self.remember_disk_mark();
             let saved_as = old_path.as_ref() != Some(&path);
             if !self.cloud_autosave || self.autosave_covered.contains(&path) || (saved_as && (old_covered || old_path.is_none())) {
                 self.cover_for_autosave(path.clone());
@@ -1125,7 +1121,6 @@ impl WordApp {
                     self.cover_for_autosave(path);
                 }
             }
-            self.remember_disk_mark();
             let old = old.to_string_lossy();
             self.ui.recent.retain(|r| *r != old);
         }
@@ -2350,25 +2345,9 @@ impl WordApp {
     fn document_replaced(&mut self) {
         self.autosave_path = self.covered_path();
         self.autosave_stop = None;
-        self.remember_disk_mark();
         let marks = wordcraft_engine::io::read_only_marks(&self.session.doc);
         self.read_only_open = marks.any().then(|| (self.session.document_id(), marks));
         self.seen_rev = self.session.rev();
-    }
-
-    /// 今の文書のファイルの印（更新時刻と大きさ）を覚える。開いた・自分で書いた直後に呼ぶので、
-    /// 自分の書き込みで印が変わってもほかの窓での変更とは数えない。
-    fn remember_disk_mark(&mut self) {
-        self.disk_mark = self.session.path.as_ref().and_then(|p| FileMark::read(p).map(|m| (p.clone(), m)));
-    }
-
-    /// 今の文書のファイルが、最後に読んだ・書いたあとでほかのプロセスに書き換えられた（消された）か。
-    /// 印を取れていないファイル（まだディスクに無い文書など）は比べようがないので、変わっていないとみなす。
-    fn changed_elsewhere(&self) -> bool {
-        match (&self.disk_mark, &self.session.path) {
-            (Some((marked, mark)), Some(path)) if marked == path => FileMark::read(path) != Some(*mark),
-            _ => false,
-        }
     }
 
     /// 今の文書のパスが、BrowserOS で保存しなくても自動保存してよいファイルなら、そのパス。
@@ -2402,26 +2381,26 @@ impl WordApp {
     /// 自動保存を今のパスへ書く。保存は描画と同じスレッドで走るので、写真の入った大きな文書で保存に時間が
     /// かかったときは、次の保存までの間をその 10 倍あけ（`autosave_gap`）、保存で固まる時間を全体の 1 割までに抑える。
     ///
-    /// 書く前に、ファイルの印を最後に読んだ・書いたときと比べる。同じファイルを別の窓（別のプロセス）でも開いていると、
-    /// 片方が書いたあとにもう片方が古い中身で書き戻し、先の編集が黙って消える。変わっていたら書かずに自動保存を止め、
-    /// 状態欄に理由を出す（Microsoft 365 の「別の場所で変更された」）。上書きは学習者の Ctrl+S に任せる。
+    /// 同じファイルを別の窓（別のプロセス）でも開いていると、片方が書いたあとにもう片方が古い中身で書き戻し、
+    /// 先の編集が黙って消える。`file.save` の `ifUnchanged` で、文書を組み立てて一時ファイルに書いたあと、置き換える
+    /// 直前にファイルの印を最後に読んだ・書いたとき（`Session::disk_stamp`）と比べ、変わっていたら書かない。そのときは
+    /// 自動保存を止めて状態欄に理由を出す（Microsoft 365 の「別の場所で変更された」）。上書きは学習者の Ctrl+S に任せる。
     fn write_autosave(&mut self) -> Result<(), AutoSaveStop> {
-        if self.changed_elsewhere() {
-            log::warn!("AutoSave stopped: the file was changed by another process");
-            self.autosave_stop = Some(AutoSaveStop::ChangedElsewhere);
-            self.status(AutoSaveBlock::ChangedElsewhere.reason());
-            return Err(AutoSaveStop::ChangedElsewhere);
-        }
         let start = now_ms();
-        let r = self.session.run("file.save", &json!({})).map(|_| ()).map_err(|e| e.to_string());
+        let r = self.session.run("file.save", &json!({"ifUnchanged": true})).map(|_| ()).map_err(|e| e.to_string());
         let end = now_ms();
         self.last_autosave = end;
         self.autosave_gap = ((end - start) * 10.0).max(AUTOSAVE_MIN_GAP_MS);
         match r {
             Ok(()) => {
                 self.autosave_stop = None;
-                self.remember_disk_mark();
                 Ok(())
+            }
+            Err(e) if wordcraft_engine::io::is_changed_elsewhere(&e) => {
+                log::warn!("AutoSave stopped: {e}");
+                self.autosave_stop = Some(AutoSaveStop::ChangedElsewhere);
+                self.status(AutoSaveBlock::ChangedElsewhere.reason());
+                Err(AutoSaveStop::ChangedElsewhere)
             }
             Err(e) => {
                 log::warn!("AutoSave failed: {e}");
@@ -2753,21 +2732,6 @@ pub enum AutoSaveBlock {
 enum AutoSaveStop {
     Failed(String),
     ChangedElsewhere,
-}
-
-/// ファイルの印: 大きさと更新時刻。読めなかった更新時刻（それを持たないファイルシステム）は `None` で、大きさだけで比べる。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct FileMark {
-    len: u64,
-    modified: Option<std::time::SystemTime>,
-}
-
-impl FileMark {
-    /// `path` の今の印。ファイルが無い・読めないときは `None`。
-    fn read(path: &std::path::Path) -> Option<FileMark> {
-        let meta = std::fs::metadata(path).ok()?;
-        Some(FileMark { len: meta.len(), modified: meta.modified().ok() })
-    }
 }
 
 impl AutoSaveBlock {
@@ -7172,7 +7136,7 @@ mod tests {
         let mut a = launched(&path);
         std::fs::remove_file(&path).unwrap();
         std::fs::create_dir(&path).unwrap();
-        a.disk_mark = None;
+        a.session.disk_stamp = None;
         a.run("text.insert", json!({"text": "Kept "})).unwrap();
         a.autosave_tick(now_ms() + 10_000.0);
         assert!(a.session.dirty);
@@ -7223,6 +7187,44 @@ mod tests {
         first.autosave_tick(now_ms() + 20_000.0);
         assert_eq!(first.autosave_block(), Some(AutoSaveBlock::ChangedElsewhere));
         assert!(body_on_disk(&path).contains("Second Again Body"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 別の窓が保存したあとに 古い中身のまま名前を変えても 移った先の新しい版を読んだ版とみなさず
+    /// 次の自動保存は書かずに理由を返す。
+    #[test]
+    fn renaming_after_another_window_saved_does_not_adopt_its_version() {
+        let dir = scratch("cloud-rename-race");
+        let path = docx_on_disk(&dir, "Body");
+        let mut first = launched(&path);
+        let mut second = launched(&path);
+        first.run("text.insert", json!({"text": "First "})).unwrap();
+        first.autosave_tick(now_ms() + 10_000.0);
+        assert!(!first.session.dirty);
+
+        second.run("file.rename", json!({"name": "Renamed"})).unwrap();
+        let renamed = dir.join("Renamed.docx");
+        assert_eq!(second.session.path.as_deref(), Some(renamed.as_path()));
+        let written = std::fs::read(&renamed).unwrap();
+        second.run("text.insert", json!({"text": "Stale "})).unwrap();
+        second.autosave_tick(now_ms() + 10_000.0);
+        assert_eq!(std::fs::read(&renamed).unwrap(), written, "ほかの窓の版を古い中身で上書きしない");
+        assert_eq!(second.autosave_block(), Some(AutoSaveBlock::ChangedElsewhere));
+        assert_eq!(second.flush_autosave(), Err(AutoSaveBlock::ChangedElsewhere.reason()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 自分で保存したファイルの名前を変えたあとは これまでどおり自動保存が続く。
+    #[test]
+    fn renaming_keeps_autosave_for_an_unchanged_file() {
+        let dir = scratch("cloud-rename-own");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        a.run("file.rename", json!({"name": "Renamed"})).unwrap();
+        a.run("text.insert", json!({"text": "More "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(!a.session.dirty);
+        assert!(body_on_disk(&dir.join("Renamed.docx")).contains("More Body"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

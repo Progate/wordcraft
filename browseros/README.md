@@ -51,6 +51,10 @@ holds what the WordCraft crates need to build and run there.
   returns why it couldn't write. Before each autosave the file's size and modification time are compared with what
   WordCraft last read or wrote; when another process (the same file open in another window) changed it, AutoSave
   stops instead of writing the older contents over it, and says so. Ctrl+S still overwrites it and resumes AutoSave.
+  The stamp lives in the engine (`Session::disk_stamp`): opening takes it from the opened file before reading it,
+  `file.save` with `ifUnchanged` builds and writes the new file first and compares right before replacing (the gap
+  can't be closed on WASI, which has no file locks), the stamp of a save comes from the written file itself, and a
+  rename moves the stamp's path without re-reading the file.
 
 ## License
 
