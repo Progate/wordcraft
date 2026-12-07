@@ -2768,3 +2768,7 @@ preview	Title	Tytuł
 	This document has a password to modify	Ten dokument ma hasło ochrony przed zapisem
 	This document recommends opening it read-only	Ten dokument zaleca otwieranie tylko do odczytu
 	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}, więc autozapis jest wyłączony. Zmiany zachowasz, zapisując (Ctrl+S).
+	Close the dialog, then check your work again.	Zamknij okno dialogowe, a następnie ponownie sprawdź swoją pracę.
+	Close the file picker, then check your work again.	Zamknij okno wyboru pliku, a następnie ponownie sprawdź swoją pracę.
+	Finish the text you are composing, then check your work again.	Zakończ wprowadzanie tekstu, a następnie ponownie sprawdź swoją pracę.
+	AutoSave couldn't write the document: {error}	Autozapis nie mógł zapisać dokumentu: {error}

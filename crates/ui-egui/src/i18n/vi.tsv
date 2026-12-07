@@ -2798,3 +2798,7 @@ template	Letter	Thư
 	This document has a password to modify	Tài liệu này có mật khẩu để sửa đổi
 	This document recommends opening it read-only	Tài liệu này khuyên nên mở ở chế độ chỉ đọc
 	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}, nên tính năng tự động lưu đang tắt. Hãy lưu (Ctrl+S) để giữ thay đổi.
+	Close the dialog, then check your work again.	Hãy đóng hộp thoại rồi kiểm tra lại bài làm.
+	Close the file picker, then check your work again.	Hãy đóng cửa sổ chọn tệp rồi kiểm tra lại bài làm.
+	Finish the text you are composing, then check your work again.	Hãy hoàn tất phần chữ đang nhập rồi kiểm tra lại bài làm.
+	AutoSave couldn't write the document: {error}	Tự động lưu không thể ghi tài liệu: {error}

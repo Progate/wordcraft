@@ -2284,7 +2284,7 @@ impl WordApp {
         if !self.session.dirty {
             return Ok(());
         }
-        self.write_autosave().map_err(|e| format!("自動保存できませんでした: {e}"))
+        self.write_autosave().map_err(|e| i18n::fmt(tl!("AutoSave couldn't write the document: {error}"), &[("error", &e.to_string())]))
     }
 
     /// BrowserOS（`cloud_autosave`）で、文書を閉じる・入れ替える前に、自動保存している文書の待っている分を書く。
@@ -2731,13 +2731,13 @@ pub enum AutoSaveHold {
 }
 
 impl AutoSaveHold {
-    /// 学習者に見せる理由。演習画面の［できた！］の前の書き出し（`flush_autosave`）が返すので、
-    /// 画面の言語によらず日本語にする（BrowserOS の演習は日本語）。
+    /// 学習者に見せる理由。演習画面の［できた！］の前の書き出し（`flush_autosave`）が返す。
+    /// ほかの画面の文と同じく英語を元の文にして訳を引くので、BrowserOS の日本語の画面では日本語になる。
     pub fn reason(&self) -> &'static str {
         match self {
-            AutoSaveHold::Dialog => "ダイアログを閉じてから、もう一度［できた！］を押してください",
-            AutoSaveHold::FileDialog => "ファイルを選ぶ画面を閉じてから、もう一度［できた！］を押してください",
-            AutoSaveHold::Composing => "変換中の文字を確定してから、もう一度［できた！］を押してください",
+            AutoSaveHold::Dialog => tl!("Close the dialog, then check your work again."),
+            AutoSaveHold::FileDialog => tl!("Close the file picker, then check your work again."),
+            AutoSaveHold::Composing => tl!("Finish the text you are composing, then check your work again."),
         }
     }
 }
@@ -6837,7 +6837,7 @@ mod tests {
         a.autosave_tick(now_ms() + 20_000.0);
         assert_eq!(std::fs::read(&sample).unwrap(), before, "見本には自動で書かない");
         a.run("file.save", json!({})).unwrap();
-        assert!(!a.autosaves(), "Ctrl+S で保存しても、［開く］で開いたファイルは自動保存の対象にならない");
+        assert!(!a.autosaves(), "Ctrl+S で保存しても ［開く］で開いたファイルは自動保存の対象にならない");
         let after_ctrl_s = std::fs::read(&sample).unwrap();
         a.run("text.insert", json!({"text": "More "})).unwrap();
         a.autosave_tick(now_ms() + 30_000.0);
@@ -6862,7 +6862,7 @@ mod tests {
         let path = docx_on_disk(&dir, "Exercise");
         let mut a = app();
         a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
-        assert!(!a.autosaves(), "既定が入る前は、開いただけの文書を書かない");
+        assert!(!a.autosaves(), "既定が入る前は 開いただけの文書を書かない");
         a.set_autosave_default(true);
         assert!(a.autosaves(), "file.open のあとに既定を入れても起動時の文書が対象になる");
         assert_eq!(a.prefs().autosave, None, "既定は設定に書かない");
@@ -6878,7 +6878,7 @@ mod tests {
         let mut c = app();
         c.set_autosave_default(true);
         c.apply_prefs(UiState::from_json(&saved).unwrap());
-        assert!(!c.autosave, "設定をあとで読んでも、学習者の値が勝つ");
+        assert!(!c.autosave, "設定をあとで読んでも 学習者の値が勝つ");
 
         // オフでも Ctrl+S は効く
         b.run("text.insert", json!({"text": "Saved "})).unwrap();
@@ -7031,11 +7031,11 @@ mod tests {
         a.autosave_tick(now_ms() + 10_000.0);
         assert_eq!(std::fs::read(&path).unwrap(), before, "ダイアログの間は書かない");
         let err = a.flush_autosave().unwrap_err();
-        assert!(err.contains("ダイアログを閉じて"), "{err}");
+        assert_eq!(err, AutoSaveHold::Dialog.reason());
         a.dialog = None;
 
         a.canvas.ime_preedit = "か".into();
-        assert!(a.flush_autosave().unwrap_err().contains("確定"));
+        assert_eq!(a.flush_autosave().unwrap_err(), AutoSaveHold::Composing.reason());
         a.canvas.ime_preedit.clear();
 
         // ［フォント］のような、OK まで文書を変えないダイアログは待たない
@@ -7043,7 +7043,7 @@ mod tests {
         a.dialog = font;
         assert!(a.dialog.is_some());
         a.autosave_tick(now_ms() + 20_000.0);
-        assert!(!a.session.dirty, "閉じたあと・待たないダイアログなら書く");
+        assert!(!a.session.dirty, "閉じたあとと 待たないダイアログなら書く");
         assert!(body_on_disk(&path).contains("Typed Body"));
         let _ = std::fs::remove_dir_all(&dir);
     }

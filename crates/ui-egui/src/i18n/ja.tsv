@@ -2403,3 +2403,7 @@
 	This document has a password to modify	この文書には書き込みパスワードが設定されています
 	This document recommends opening it read-only	この文書は読み取り専用で開くよう推奨されています
 	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}。そのため自動保存はオフです。変更は保存（Ctrl+S）で残せます。
+	Close the dialog, then check your work again.	ダイアログを閉じてから、もう一度［できた！］を押してください
+	Close the file picker, then check your work again.	ファイルを選ぶ画面を閉じてから、もう一度［できた！］を押してください
+	Finish the text you are composing, then check your work again.	変換中の文字を確定してから、もう一度［できた！］を押してください
+	AutoSave couldn't write the document: {error}	自動保存できませんでした: {error}
