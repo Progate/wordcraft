@@ -2802,3 +2802,4 @@ template	Letter	Thư
 	Close the file picker, then check your work again.	Hãy đóng cửa sổ chọn tệp rồi kiểm tra lại bài làm.
 	Finish the text you are composing, then check your work again.	Hãy hoàn tất phần chữ đang nhập rồi kiểm tra lại bài làm.
 	AutoSave couldn't write the document: {error}	Tự động lưu không thể ghi tài liệu: {error}
+	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	Tệp này đã được thay đổi trong một cửa sổ khác nên tính năng tự động lưu đã dừng. Hãy lưu (Ctrl+S) để ghi đè.
