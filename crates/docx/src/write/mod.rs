@@ -1276,7 +1276,8 @@ fn app_xml(doc: &Document) -> Vec<u8> {
             ("xmlns:vt", "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"),
         ],
     );
-    w.leaf("Application", &[], "WordCraft");
+    // 作成アプリの名前（Word などの［プロパティ］で見える）。包む側が入れた名前にする
+    w.leaf("Application", &[], wordcraft_doc::app_name());
     w.leaf("Words", &[], &doc.word_count().to_string());
     w.leaf("Paragraphs", &[], &doc.paragraph_count().to_string());
     w.leaf("DocSecurity", &[], "0");

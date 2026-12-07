@@ -1588,3 +1588,81 @@ fn japanese_shows_word_s_names_for_the_built_in_styles() {
     }
     set_current(Lang::EN);
 }
+
+/// 上流の名前。包む側が `set_app_name` で別の名前にしたとき（BrowserOS の Office 演習）、学習者の目に入る文に出さない。
+const UPSTREAM_NAMES: &[&str] = &["WordCraft", "Wordcraft", "ArtCraft", "Crafting Apps", "storyteller", "storytold", "getartcraft"];
+
+/// 上流の名前で出しているとき（`shows_upstream_branding`）か、コミュニティの導線（`community_links`）がオンのときだけ
+/// 画面に出る文。［バージョン情報］の上流のチーム・サイト・ソース・ライセンスの行と、Discord の導線。
+const UPSTREAM_ONLY: &[&str] = &[
+    "A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.",
+    "A free, open-source word processor written from scratch in Rust.\\nPart of the Crafting Apps from the ArtCraft team.",
+    "getartcraft.com/apps/wordcraft",
+    "https://getartcraft.com/apps/wordcraft",
+    "Source code: github.com/storytold/wordcraft",
+    "https://github.com/storytold/wordcraft",
+    "MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.",
+    "Join the ArtCraft community on Discord",
+    "Join us on Discord: discord.gg/artcraft",
+];
+
+fn names_upstream(text: &str) -> bool {
+    UPSTREAM_NAMES.iter().any(|n| text.contains(n))
+}
+
+/// 訳の表のどの言語にも、アプリの名前を直接書いた文が無い（`{app}` の差し込みで持つ）。上流の名前で出しているときだけの文は除く。
+#[test]
+fn catalogs_name_the_app_only_through_the_app_placeholder() {
+    let mut found = Vec::new();
+    for l in Lang::all() {
+        for e in parse_entries(l.0.source).0 {
+            if UPSTREAM_ONLY.contains(&e.source.as_str()) {
+                continue;
+            }
+            if names_upstream(&e.source) || names_upstream(&e.translation) {
+                found.push(format!("{}: {:?} -> {:?}", l.code(), e.source, e.translation));
+            }
+        }
+    }
+    assert!(found.is_empty(), "the app name is written out instead of {{app}}: {found:#?}");
+}
+
+/// 画面の .rs の文字列（テストを除く）にも、アプリの名前を直接書いた文が無い。窓のタイトル・ダイアログ・エラー・状態欄は
+/// `wordcraft_doc::app_name` か `{app}` の差し込み（`tla!`・`with_app_name`）で名前を出す。
+#[test]
+fn interface_code_names_the_app_only_through_app_name() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    for dir in [src.clone(), src.join("i18n")] {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            // テストのコード（tests.rs・tests_*.rs、テストだけの audit.rs・pseudo.rs）は学習者の目に入らない
+            if path.extension().is_some_and(|e| e == "rs") && !name.starts_with("tests") && !matches!(name.as_str(), "audit.rs" | "pseudo.rs") {
+                files.push(path);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for path in files {
+        let code = std::fs::read_to_string(&path).unwrap();
+        // ファイルの終わりのテストのモジュールから先は数えない
+        let code = code.split("#[cfg(test)]\nmod tests").next().unwrap_or(&code);
+        for (n, line) in code.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
+            for (i, part) in line.split('"').enumerate() {
+                if i % 2 == 1 && names_upstream(part) && !UPSTREAM_ONLY.contains(&part) {
+                    found.push(format!("{}:{}: {part}", path.file_name().unwrap().to_string_lossy(), n + 1));
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "the app name is written out instead of app_name(): {found:#?}");
+}
+
+/// `{app}` の差し込みは、訳したあとで包む側が入れた名前に埋まる。
+#[test]
+fn the_app_placeholder_fills_with_the_app_name() {
+    let ja = lang("ja");
+    let text = wordcraft_doc::with_app_name(tr(ja, "About {app}"));
+    assert_eq!(text, format!("{} について", wordcraft_doc::app_name()));
+}

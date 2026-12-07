@@ -10,6 +10,8 @@
 //! compare in document order.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+mod app_name;
+pub use app_name::{UPSTREAM_APP_NAME, app_name, set_app_name, with_app_name};
 pub mod bidi;
 pub mod chart;
 mod cjk_numbers;

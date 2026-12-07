@@ -55,6 +55,14 @@ holds what the WordCraft crates need to build and run there.
   `file.save` with `ifUnchanged` builds and writes the new file first and compares right before replacing (the gap
   can't be closed on WASI, which has no file locks), the stamp of a save comes from the written file itself, and a
   rename moves the stamp's path without re-reading the file.
+- **The app's display name can be set by the host** (`wordcraft_doc::set_app_name`, re-exported as
+  `wordcraft_engine::set_app_name`; default `WordCraft`). BrowserOS sets it at start-up so learners never see the
+  upstream name: the window title, dialogs, status bar, Options, tooltips and error messages take it from
+  `app_name()`, and the catalogs carry it as `{app}` (filled after translation, `tla!`). Saved files name it as the
+  creating application (docx `Application`, ODT/HTML/RTF generator, PDF creator and producer, LaTeX header), and the
+  default author is "{app} User". When the name isn't the upstream one, About shows only the name and version (no
+  team, site, source, licence line or contributor tabs). Tests scan every catalog and the interface code for upstream
+  names written out.
 
 ## License
 
