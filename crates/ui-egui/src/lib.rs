@@ -20,6 +20,14 @@ macro_rules! tl {
     };
 }
 
+/// [`tl!`] の文の `{app}` を、画面に出すアプリの名前（[`wordcraft_doc::app_name`]、BrowserOS では「ドキュメント」）で埋める。
+/// アプリの名前は文に直接書かず、元の英語の文と訳の表の両方でこの差し込みにする。
+macro_rules! tla {
+    ($s:expr) => {
+        wordcraft_doc::with_app_name($crate::i18n::t($s))
+    };
+}
+
 pub mod a11y;
 pub mod a11y_pane;
 pub mod async_saves;
@@ -1454,8 +1462,9 @@ impl WordApp {
         }
         if !self.session.status.is_empty() {
             // Engine messages are English; the catalog translates the ones it knows.
+            // アプリの名前は `{app}` の差し込みで来るので、訳したあとで埋める
             let s = std::mem::take(&mut self.session.status);
-            let s = tl!(&s).to_string();
+            let s = tla!(&s);
             self.status(s);
         }
         if matches!(id, "table.deleteTable")
@@ -1763,10 +1772,9 @@ impl WordApp {
             // button does it ([`WordApp::make_default_app`]); scripts, the control channel and
             // MCP get an error.
             "ui.makeDefaultApp" => {
-                return Some(Err(
-                    "making WordCraft the default app needs a click in File › Options › General; scripts and agents can't change system defaults"
-                        .into(),
-                ));
+                return Some(Err(wordcraft_doc::with_app_name(
+                    "making {app} the default app needs a click in File › Options › General; scripts and agents can't change system defaults",
+                )));
             }
             "ui.discord" if !self.community_links => return Some(Err("the community links are turned off".into())),
             "ui.discord" => {
@@ -1832,20 +1840,20 @@ impl WordApp {
     /// command, so nothing programmatic (control channel, MCP, macros) can change system defaults.
     pub(crate) fn make_default_app(&mut self) -> Result<Value, String> {
         let Some(hook) = self.services.make_default_app.as_ref() else {
-            return Err("WordCraft can't change the default apps here; use your system's settings".into());
+            return Err(wordcraft_doc::with_app_name("{app} can't change the default apps here; use your system's settings"));
         };
         match hook() {
             Ok(DefaultApp::SettingsOpened) => {
-                self.status(tl!("In Default apps, choose WordCraft for the document types you want it to open."));
+                self.status(tla!("In Default apps, choose {app} for the document types you want it to open."));
                 Ok(json!({"settingsOpened": true}))
             }
             Ok(DefaultApp::MadeDefault) => {
-                self.status(tl!("WordCraft is now the default app for Word documents."));
+                self.status(tla!("{app} is now the default app for Word documents."));
                 Ok(json!({"default": true}))
             }
             Err(e) => {
                 log::warn!("make default app: {e}");
-                let msg = i18n::fmt(tl!("Couldn't make WordCraft the default: {error}"), &[("error", &e)]);
+                let msg = i18n::fmt(&tla!("Couldn't make {app} the default: {error}"), &[("error", &e)]);
                 self.status(msg.clone());
                 Err(msg)
             }
@@ -2503,9 +2511,9 @@ impl WordApp {
             ctx.open_url(egui::OpenUrl::new_tab(url));
         }
         let title = if self.has_document() {
-            format!("{}{} - WordCraft", self.title_stem(), if self.session.dirty { " •" } else { "" })
+            format!("{}{} - {}", self.title_stem(), if self.session.dirty { " •" } else { "" }, wordcraft_doc::app_name())
         } else {
-            "WordCraft".to_string()
+            wordcraft_doc::app_name().to_string()
         };
         if title != self.sent_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
@@ -2702,6 +2710,12 @@ impl WordApp {
             false
         });
     }
+}
+
+/// 上流の名前（WordCraft）で出しているか。包む側が [`wordcraft_doc::set_app_name`] で別の名前にしたとき
+/// （BrowserOS の Office 演習）は、上流のチーム・サイト・ソース・貢献者の名前を画面に出さない。
+pub(crate) fn shows_upstream_branding() -> bool {
+    wordcraft_doc::app_name() == wordcraft_doc::UPSTREAM_APP_NAME
 }
 
 /// Why AutoSave can't cover the document ([`WordApp::autosave_block`]); the switch is greyed out
@@ -3301,7 +3315,7 @@ mod tests {
         let a = h.state_mut();
         assert!(!a.ui.backstage, "Esc leaves the Start screen");
         assert!(!a.has_document(), "for an empty window, not a blank document");
-        assert_eq!(a.sent_title, "WordCraft", "the window is titled with the app alone");
+        assert_eq!(a.sent_title, wordcraft_doc::app_name(), "the window is titled with the app alone");
         // The ribbon's commands are off, but Help, the File tab and the settings work.
         for id in ["format.bold", "text.insert", "file.save", "file.saveAs", "file.print", "edit.paste", "insert.table", "ui.print"] {
             assert!(!widgets::enabled(a, id), "{id} is off with no document");
@@ -5653,7 +5667,7 @@ mod tests {
     #[test]
     fn the_default_app_button_shows_only_with_the_hosts_hook() {
         use egui_kittest::kittest::Queryable;
-        const LABEL: &str = "Make WordCraft the default for Word documents…";
+        let label = wordcraft_doc::with_app_name("Make {app} the default for Word documents…");
         for hook in [false, true] {
             let calls = std::rc::Rc::new(std::cell::Cell::new(0));
             let mut a = app();
@@ -5675,9 +5689,9 @@ mod tests {
             );
             h.run_steps(4);
             assert!(h.query_by_label("Show the community button in the title bar").is_some(), "hook {hook}: the Options page rendered");
-            assert_eq!(h.query_by_label(LABEL).is_some(), hook, "hook {hook}: the button");
+            assert_eq!(h.query_by_label(&label).is_some(), hook, "hook {hook}: the button");
             if hook {
-                h.get_by_label(LABEL).click();
+                h.get_by_label(&label).click();
                 h.run_steps(2);
                 assert_eq!(calls.get(), 1, "the button ran the hook");
             }

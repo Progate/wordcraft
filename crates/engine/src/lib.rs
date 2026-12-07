@@ -31,6 +31,8 @@ pub use session::{
     CellRange, ColumnBlock, EditSnapshot, FindState, MathEdit, Prefs, Selection, Session, UNDO_LIST_MAX, ViewState, blank_document, set_system_locale,
 };
 pub use wordcraft_doc as doc;
+/// 画面・エラー・保存したファイルに出すアプリの名前（包む側が起動の最初に [`set_app_name`] で入れる）。
+pub use wordcraft_doc::{app_name, set_app_name};
 pub use wordcraft_geom::Region;
 pub use wordcraft_layout as layout;
 pub use wordcraft_proof as proof;

@@ -84,10 +84,10 @@ fn create_directly(
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
             return Err(guided(
                 refused,
-                "This folder doesn't let WordCraft create the temporary file a safe save needs, so the existing file was left unchanged.",
+                "This folder doesn't let {app} create the temporary file a safe save needs, so the existing file was left unchanged.",
             ));
         }
-        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "WordCraft can't create files in this folder.")),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(guided(e, "{app} can't create files in this folder.")),
         Err(e) => return Err(e),
     };
     let failed = match prepare(&mut file).and_then(|()| file.metadata()) {
@@ -116,11 +116,13 @@ impl std::error::Error for Guided {}
 /// `e`, then `why`, then how to save anyway: Save As to another folder, or access to this one.
 fn guided(e: io::Error, why: &str) -> io::Error {
     let access = if cfg!(target_os = "macos") {
-        "allow WordCraft to use this folder in System Settings › Privacy & Security › Files and Folders"
+        "allow {app} to use this folder in System Settings › Privacy & Security › Files and Folders"
     } else {
         "get write access to this folder"
     };
-    io::Error::new(e.kind(), Guided(format!("{e}. {why} Use Save As to save the document in another folder, or {access}, then save again.")))
+    // アプリの名前は `{app}` の差し込みで持ち、包む側が入れた名前（wordcraft_doc::app_name）で埋める
+    let text = format!("{e}. {why} Use Save As to save the document in another folder, or {access}, then save again.");
+    io::Error::new(e.kind(), Guided(wordcraft_doc::with_app_name(&text)))
 }
 
 /// A permission error on macOS usually means its privacy protection keeps WordCraft out of the
@@ -131,7 +133,8 @@ fn explain(e: io::Error) -> io::Error {
         return io::Error::new(
             e.kind(),
             format!(
-                "{e}. macOS may be blocking WordCraft from this folder: allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else"
+                "{e}. macOS may be blocking {} from this folder: allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else",
+                wordcraft_doc::app_name()
             ),
         );
     }

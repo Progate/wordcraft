@@ -5,7 +5,7 @@
 	1.5 Line Spacing	1.5 行
 	A free, open-source word processor written from scratch in Rust.\nPart of the Crafting Apps from the ArtCraft team.	Rust でゼロから書かれた、無料のオープンソース ワープロです。\nArtCraft チームの Crafting Apps のひとつです。
 	About	情報
-	About WordCraft	WordCraft について
+	About {app}	{app} について
 	Accept	承諾
 	Accept All Changes	すべての変更を承諾
 	Accept This Change	この変更を承諾
@@ -65,7 +65,7 @@
 	Automatic Table 1 (3 levels)	自動目次 1（3 レベル）
 	Automatic Table 2 (2 levels)	自動目次 2（2 レベル）
 	AutoSave	自動保存
-	AutoSave documents you have saved in WordCraft	WordCraft で保存した文書を自動保存する
+	AutoSave documents you have saved in {app}	{app} で保存した文書を自動保存する
 	AutoSave failed: {error}. Save the document to turn AutoSave back on.	自動保存できませんでした: {error}。文書を保存し直すと、自動保存が再開します。
 	Balloons	吹き出し
 	Body text in a short paragraph to show spacing.	間隔を確かめるための短い段落の本文です。
@@ -90,7 +90,7 @@
 	Compress punctuation at the start of a line	行頭の約物を詰める
 	Continue without restoring	復元せずに続行
 	Continue from previous section	前のセクションから続ける
-	Couldn't make WordCraft the default: {error}	WordCraft を既定のアプリにできませんでした: {error}
+	Couldn't make {app} the default: {error}	{app} を既定のアプリにできませんでした: {error}
 	Couldn't save {name}, so it is still open and nothing was lost: {error}	{name} を保存できませんでした。文書は開いたままで、内容は失われていません: {error}
 	Crop on the page works on unturned pictures: set Rotation to 0° first, or use the crop boxes	ページ上のトリミングは回転していない図で使えます。先に回転を 0° にするか、トリミングの欄を使ってください
 	Current Document	この文書
@@ -131,7 +131,7 @@
 	Keywords	タグ
 	Latin text font:	ラテン文字のフォント:
 	Left border	左罫線
-	In Default apps, choose WordCraft for the document types you want it to open.	既定のアプリで、WordCraft で開きたい文書の種類ごとに WordCraft を選んでください。
+	In Default apps, choose {app} for the document types you want it to open.	既定のアプリで、開きたい文書の種類ごとに {app} を選んでください。
 	Left Margin	左余白
 	Indents and Spacing	インデントと間隔
 	Legal style numbering	正規形式で番号付け
@@ -159,9 +159,9 @@
 	Only for the selected text	選択したテキストのみ
 	Open a document first	先に文書を開いてください
 	Outside border	外側の罫線
-	Make WordCraft the default for Word documents…	WordCraft を Word 文書の既定のアプリにする…
-	Opens .docx, .doc, .rtf and .odt files and Word templates with WordCraft from now on.	今後、.docx、.doc、.rtf、.odt ファイルと Word テンプレートを WordCraft で開きます。
-	Opens Settings › Default apps, where you choose WordCraft for .docx and the other document types.	設定 › 既定のアプリ を開きます。そこで .docx などの文書の種類ごとに WordCraft を選びます。
+	Make {app} the default for Word documents…	{app} を Word 文書の既定のアプリにする…
+	Opens .docx, .doc, .rtf and .odt files and Word templates with {app} from now on.	今後、.docx、.doc、.rtf、.odt ファイルと Word テンプレートを {app} で開きます。
+	Opens Settings › Default apps, where you choose {app} for .docx and the other document types.	設定 › 既定のアプリ を開きます。そこで .docx などの文書の種類ごとに {app} を選びます。
 	Overtype	上書き
 	Overtype (typing replaces the characters after the caret)	上書き (入力した文字がカーソルの後ろの文字を置き換えます)
 	Recovery copy	回復用のコピー
@@ -388,8 +388,8 @@
 	Delete Style	スタイルの削除
 	Delete Table	表の削除
 	Design	デザイン
-	To open Word documents with WordCraft by default: select one in Finder, choose File › Get Info, pick WordCraft under Open with, then click Change All.	Word 文書を既定で WordCraft で開くには: Finder で文書を選び、ファイル › 情報を見る を選んで、「このアプリケーションで開く」で WordCraft を選び、「すべてを変更」をクリックします。
-	WordCraft is now the default app for Word documents.	WordCraft が Word 文書の既定のアプリになりました。
+	To open Word documents with {app} by default: select one in Finder, choose File › Get Info, pick {app} under Open with, then click Change All.	Word 文書を既定で {app} で開くには: Finder で文書を選び、ファイル › 情報を見る を選んで、「このアプリケーションで開く」で {app} を選び、「すべてを変更」をクリックします。
+	{app} is now the default app for Word documents.	{app} が Word 文書の既定のアプリになりました。
 	development build	開発ビルド
 	Diagonal	対角線
 	Diamond	ひし形
@@ -569,7 +569,7 @@
 	Language	言語
 	{language} (dictionary unreadable)	{language} (辞書を読み込めません)
 	{language} (no dictionary)	{language}（辞書なし）
-	No spelling dictionary for {language} is installed, so it isn't checked. WordCraft looks for the Hunspell dictionary {name} in the WORDCRAFT_DICTIONARIES folder and in the usual system locations.	{language}のスペルチェック辞書がインストールされていないため、チェックされません。WordCraft は Hunspell 辞書 {name} を WORDCRAFT_DICTIONARIES フォルダーと通常のシステムの場所から探します。
+	No spelling dictionary for {language} is installed, so it isn't checked. {app} looks for the Hunspell dictionary {name} in the WORDCRAFT_DICTIONARIES folder and in the usual system locations.	{language}のスペルチェック辞書がインストールされていないため、チェックされません。{app} は Hunspell 辞書 {name} を WORDCRAFT_DICTIONARIES フォルダーと通常のシステムの場所から探します。
 	Lasso	なげなわ
 	Last Column	最後の列
 	Last commit	最後のコミット
@@ -1025,7 +1025,7 @@
 	Word Left	前の単語へ
 	Word Right	次の単語へ
 	WordArt	ワードアート
-	WordCraft	WordCraft
+	{app}	{app}
 	Words	単語数
 	Words only	単語のみ
 	Wrap Text	文字列の折り返し
@@ -1414,7 +1414,7 @@
 	The document will be saved with a password. Save it to protect it.	文書はパスワード付きで保存されます。保護するには文書を保存してください。
 	The password is removed. Save the document to keep the change.	パスワードを削除しました。変更を保持するには文書を保存してください。
 	The passwords don't match.	パスワードが一致しません。
-	Keep the password somewhere safe: without it nobody, WordCraft included, can open the document. Leave both boxes empty to remove the password.	パスワードは安全な場所に保管してください。パスワードがないと、WordCraft を含め誰も文書を開けません。パスワードを削除するには両方のボックスを空にします。
+	Keep the password somewhere safe: without it nobody, {app} included, can open the document. Leave both boxes empty to remove the password.	パスワードは安全な場所に保管してください。パスワードがないと、{app} を含め誰も文書を開けません。パスワードを削除するには両方のボックスを空にします。
 
 # Interface text routed through translation (#313)
 	Align Top Left	上揃え (左)
@@ -1814,7 +1814,7 @@
 	Word document	Word 文書
 	All files	すべてのファイル
 	Recipient lists	宛先リスト
-	The system file dialog isn't available, so WordCraft shows its own. To get the system dialog, install a file chooser portal (such as xdg-desktop-portal-gtk) or zenity.	システムのファイル ダイアログを利用できないため、WordCraft 独自のダイアログを表示しています。システムのダイアログを使うには、ファイル選択ポータル (xdg-desktop-portal-gtk など) または zenity をインストールしてください。
+	The system file dialog isn't available, so {app} shows its own. To get the system dialog, install a file chooser portal (such as xdg-desktop-portal-gtk) or zenity.	システムのファイル ダイアログを利用できないため、{app} 独自のダイアログを表示しています。システムのダイアログを使うには、ファイル選択ポータル (xdg-desktop-portal-gtk など) または zenity をインストールしてください。
 	Up one level	1 つ上のフォルダー
 	Home folder	ホーム フォルダー
 	{name} wasn't found.	{name} が見つかりません。
@@ -1822,8 +1822,8 @@
 	This folder can't be read: {error}	このフォルダーを読み取れません: {error}
 	Showing the first {count} items.	最初の {count} 項目を表示しています。
 	File name:	ファイル名:
-	Browse in WordCraft…	WordCraft で参照…
-	Open a file with WordCraft's own browser when the system file dialog doesn't appear.	システムのファイル ダイアログが表示されないときに、WordCraft 独自のブラウザーでファイルを開きます。
+	Browse in {app}…	{app} で参照…
+	Open a file with {app}'s own browser when the system file dialog doesn't appear.	システムのファイル ダイアログが表示されないときに、{app} 独自のブラウザーでファイルを開きます。
 	Hide White Space	余白を非表示
 	All pages	すべてのページ
 	Current page	現在のページ
@@ -2220,8 +2220,8 @@
 	Number only, without the label's words	ラベルの語を除いて番号のみ
 	Add whether it is above or below	上にあるか下にあるかを付け加える
 	Start-up	起動
-	Show the Start screen when WordCraft starts	WordCraft の起動時にスタート画面を表示する
-	On: WordCraft opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document.	オン: WordCraft は [ファイル] › [ホーム] で開き、白紙の文書、テンプレート、最近使った文書を表示します。オフ: 白紙の文書を開きます。
+	Show the Start screen when {app} starts	{app} の起動時にスタート画面を表示する
+	On: {app} opens on File › Home, with a blank document, the templates and your recent documents. Off: it opens a blank document.	オン: {app} は [ファイル] › [ホーム] で開き、白紙の文書、テンプレート、最近使った文書を表示します。オフ: 白紙の文書を開きます。
 	Copy to	コピー先
 
 # Document naming and account controls.
@@ -2252,7 +2252,7 @@
 	{name}   {height} × {width} mm	{name}   {height} × {width} mm
 	{width} × {height} mm	{width} × {height} mm
 	{kind}, {columns} × {rows}, {size} ({paper})	{kind}、{columns} × {rows}、{size} ({paper})
-	Researcher needs an online service; WordCraft keeps your documents offline.	リサーチツールにはオンライン サービスが必要です。WordCraft では文書はオフラインのままです。
+	Researcher needs an online service; {app} keeps your documents offline.	リサーチツールにはオンライン サービスが必要です。{app} では文書はオフラインのままです。
 	These settings will be used for new documents.	これらの設定は新しい文書に使用されます。
 	can't split at the first row	先頭の行では表を分割できません
 	select two or more cells to merge	結合するセルを 2 つ以上選択してください
