@@ -2751,3 +2751,10 @@ preview	Title	Naslov
 
 # #3013: Insert Table of Figures
 	Include label and number	Uključi oznaku i broj
+
+# AutoSave on BrowserOS (Progate fork)
+	AutoSave is off for files you open yourself. Save (Ctrl+S) keeps your changes.	Datoteke koje sami otvorite ne spremaju se automatski. Promjene čuvate spremanjem (Ctrl+S).
+	This document is marked as final	Ovaj je dokument označen kao konačan
+	This document has a password to modify	Ovaj dokument ima lozinku za izmjene
+	This document recommends opening it read-only	Ovaj dokument preporučuje otvaranje samo za čitanje
+	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}, pa je automatsko spremanje isključeno. Promjene čuvate spremanjem (Ctrl+S).

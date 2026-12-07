@@ -953,6 +953,28 @@ pub(crate) fn color_field(ui: &mut Ui, theme: &[wordcraft_doc::Rgb], value: &mut
 }
 
 impl Dialog {
+    /// 開いている間は自動保存を待つダイアログか（[`crate::AutoSaveHold::Dialog`]）。WordCraft のダイアログはモーダルでなく、
+    /// ［フォント］［段落］などは OK を押すまで文書を変えないので、開いたまま保存しても今の文書が書かれるだけで困らない。
+    /// 待つのは、文書の途中の操作を確かめているもの: パスワード（開く・暗号化）、差し込み印刷の宛先と差し込みの設定、
+    /// 名前の変更、保存の確認と回復の破棄（どれも答えで文書やパスが変わる）。
+    pub fn holds_autosave(&self) -> bool {
+        matches!(
+            self,
+            Dialog::Password { .. }
+                | Dialog::EncryptPassword { .. }
+                | Dialog::RecipientList { .. }
+                | Dialog::SelectTable { .. }
+                | Dialog::InsertMergeField { .. }
+                | Dialog::FindRecipient { .. }
+                | Dialog::MergeRule { .. }
+                | Dialog::MatchFields { .. }
+                | Dialog::CheckErrors { .. }
+                | Dialog::RenameDocument { .. }
+                | Dialog::SaveChanges { .. }
+                | Dialog::DiscardRecovery { .. }
+        )
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             Dialog::RenameDocument { .. } => "renameDocument",

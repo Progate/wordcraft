@@ -111,6 +111,9 @@ pub fn is_empty_file(_path: &std::path::Path) -> bool {
     false
 }
 
+/// 開いた文書が持つ、Word なら読み取り専用で開く印（最終版・書き込みパスワード・読み取り専用の推奨）。
+pub use wordcraft_docx::{ReadOnlyMarks, read_only_marks};
+
 /// Can files with this extension be saved with a password (Word's packages)?
 pub fn can_encrypt(name: &str) -> bool {
     is_word_package(&ext_of(name))

@@ -36,6 +36,17 @@ holds what the WordCraft crates need to build and run there.
 - **`RenderSettings` without `Default`** (`render_settings`): vello_cpu's `RenderSettings::default()` asks
   `available_parallelism` for a thread count on every call, which on Linux reads cgroup files. The renderer builds its
   settings itself, so a frame no longer pays for that only to override it.
+- **AutoSave works like Microsoft 365 with a OneDrive document** (`crates/ui-egui/src/lib.rs`). The host calls
+  `WordApp::set_autosave_default(true)`: AutoSave is then on by default, and the document the host opened before
+  the first frame (and whatever it is saved as) is written a couple of seconds after editing stops, without a first
+  Save. Files opened later from File › Open, untitled documents (until Save As) and formats that can't keep everything
+  are not written. The learner's choice on the title-bar switch is kept in `ui.json` (`autosave`) and wins over the
+  default. Save As first writes pending changes to the old file, then only to the new one. `WordApp::flush_autosave`
+  writes what is pending right away for the exercise page's judge, and refuses with a Japanese reason while a dialog
+  that holds saving (passwords, mail merge, rename, Save Changes), a file dialog or an IME composition is open.
+  Documents Word opens read-only (`_MarkAsFinal`, a password to modify or read-only recommended in
+  `w:writeProtection`, read by `wordcraft_docx::read_only_marks`) are not autosaved; Ctrl+S still saves them and
+  keeps the marks. Consecutive autosaves are spaced at least 5 s apart, or ten times as long as the last save took.
 
 ## License
 

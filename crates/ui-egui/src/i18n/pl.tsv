@@ -2761,3 +2761,10 @@ preview	Title	Tytuł
 
 # #3013: Insert Table of Figures
 	Include label and number	Dołącz etykietę i numer
+
+# AutoSave on BrowserOS (Progate fork)
+	AutoSave is off for files you open yourself. Save (Ctrl+S) keeps your changes.	Pliki otwierane samodzielnie nie są zapisywane automatycznie. Zmiany zachowasz, zapisując (Ctrl+S).
+	This document is marked as final	Ten dokument jest oznaczony jako wersja ostateczna
+	This document has a password to modify	Ten dokument ma hasło ochrony przed zapisem
+	This document recommends opening it read-only	Ten dokument zaleca otwieranie tylko do odczytu
+	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}, więc autozapis jest wyłączony. Zmiany zachowasz, zapisując (Ctrl+S).

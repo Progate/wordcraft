@@ -403,8 +403,7 @@ fn save(app: &mut WordApp, ui: &mut Ui) {
     if browser {
         r.on_disabled_hover_text(crate::AutoSaveBlock::Browser.reason());
     } else if r.changed() {
-        app.autosave = autosave;
-        app.session.autosave = autosave;
+        app.choose_autosave(autosave);
     }
     note(ui, "AutoSave writes your changes to the file a moment after you stop typing.");
     ui.add_space(8.0);
