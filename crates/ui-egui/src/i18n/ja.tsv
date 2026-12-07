@@ -2396,3 +2396,10 @@
 
 # #3013: Insert Table of Figures
 	Include label and number	ラベルと番号を含める
+
+# AutoSave on BrowserOS (Progate fork)
+	AutoSave is off for files you open yourself. Save (Ctrl+S) keeps your changes.	自分で開いたファイルは自動保存しません。変更は保存（Ctrl+S）で残せます。
+	This document is marked as final	この文書は最終版になっています
+	This document has a password to modify	この文書には書き込みパスワードが設定されています
+	This document recommends opening it read-only	この文書は読み取り専用で開くよう推奨されています
+	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}。そのため自動保存はオフです。変更は保存（Ctrl+S）で残せます。

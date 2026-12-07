@@ -15,6 +15,7 @@ mod flat;
 mod fonts;
 mod package;
 mod read;
+mod read_only_marks;
 mod smart_art;
 mod units;
 mod wordml2003;
@@ -31,6 +32,7 @@ pub use crypt::{
 pub use flat::{XmlKind, sniff_xml, write as write_flat};
 pub use fonts::{EmbeddedFont, embedded_fonts};
 pub use read::read;
+pub use read_only_marks::{ReadOnlyMarks, read_only_marks};
 pub use smart_art::smart_art_items;
 pub use wordml2003_write::write as write_wordml2003;
 pub use write::{write, write_as};

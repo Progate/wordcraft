@@ -334,7 +334,7 @@ impl WordApp {
                     AfterSave::Nothing => Ok(json!({"saved": saved})),
                     AfterSave::AutoSave => {
                         if saved {
-                            self.autosave = true;
+                            self.choose_autosave(true);
                         }
                         Ok(json!({"saved": saved}))
                     }

@@ -342,6 +342,10 @@ pub struct UiState {
     pub update_fields_before_print: bool,
     /// The custom dictionary (File › Options › Proofing, Add to Dictionary), kept between runs.
     pub dictionary: Vec<String>,
+    /// 学習者がタイトルバーの［自動保存］スイッチ（か［オプション］）で選んだ値。選んでいなければ `None` で、
+    /// アプリの既定（[`WordApp::set_autosave_default`]）に従う。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub autosave: Option<bool>,
 }
 
 /// The ribbon tab the app opens on, and the one it falls back to when the tab that was showing
@@ -404,6 +408,7 @@ impl Default for UiState {
             print_backgrounds: false,
             update_fields_before_print: false,
             dictionary: Vec::new(),
+            autosave: None,
         }
     }
 }
@@ -589,7 +594,23 @@ pub struct WordApp {
     pub quit_requested: bool,
     pub autosave: bool,
     pub word_count: (u64, usize),
+    /// 最後に自動保存を書き終えた時刻（ms）。
     last_autosave: f64,
+    /// 続けて自動保存するときにあける間（ms）。前の保存にかかった時間から決める（[`WordApp::autosave_tick`]）。
+    autosave_gap: f64,
+    /// 文書が最後に変わった時刻（ms）と、そのときの `Session::rev`。編集が止まってから保存するために見る。
+    last_change: f64,
+    seen_rev: u64,
+    /// ホストが [`WordApp::set_autosave_default`] を呼んだ（BrowserOS）。Microsoft 365 で OneDrive の文書を
+    /// 開いたときと同じく、起動時に渡された文書と、それを［名前を付けて保存］した先を、保存しなくても自動保存する。
+    cloud_autosave: bool,
+    /// `cloud_autosave` のとき自動保存してよいファイル: 最初のフレームより前に開いた文書（ホストが起動時に渡したもの）と、
+    /// そこから［名前を付けて保存］した先。［開く］で開いたほかのファイル（見本など）は入らない。
+    autosave_covered: Vec<std::path::PathBuf>,
+    /// 最初のフレーム（`logic`）が走った。これより前の `file.open` は、ホストが起動時に渡した文書とみなす。
+    started: bool,
+    /// 開いた文書が持っていた読み取り専用の印と、その文書の `document_id`（[`AutoSaveBlock::ReadOnly`]）。
+    read_only_open: Option<(u64, wordcraft_engine::io::ReadOnlyMarks)>,
     /// The tab shown before the Equation tab came up (restored when editing ends).
     pub(crate) equation_prev_tab: Option<String>,
     /// SmartArt Text Pane: the item last focused (Promote, Demote and Add Shape act on it) and
@@ -706,6 +727,13 @@ impl WordApp {
             autosave: true,
             word_count: (0, 0),
             last_autosave: 0.0,
+            autosave_gap: AUTOSAVE_MIN_GAP_MS,
+            last_change: 0.0,
+            seen_rev: 0,
+            cloud_autosave: false,
+            autosave_covered: Vec::new(),
+            started: false,
+            read_only_open: None,
             equation_prev_tab: None,
             smart_art_item: None,
             smart_art_typing: None,
@@ -823,6 +851,11 @@ impl WordApp {
         self.session.ribbon = std::mem::take(&mut self.ui.ribbon);
         self.session.ribbon.retain_known(&reg);
         self.session.view.draw.pens = std::mem::take(&mut self.ui.ink_pens);
+        // 学習者がスイッチで選んだ値は、ホストの既定（set_autosave_default）より優先する。どちらを先に呼んでもよい
+        if let Some(on) = self.ui.autosave {
+            self.autosave = on;
+            self.session.autosave = on;
+        }
     }
 
     /// Select the picture or icon the person just inserted or pasted, so it shows its handles.
@@ -867,6 +900,10 @@ impl WordApp {
         {
             self.dialog = dialogs::Dialog::open(name, self);
             return Ok(json!({"pending": name}));
+        }
+        // 自動保存している文書は、M365 と同じく「保存しますか」を出さずに書いてから閉じる・入れ替える
+        if discards_document(id, &params) {
+            self.autosave_before_leaving();
         }
         if (self.session.dirty || self.save_unconfirmed() || refused.is_some()) && discards_document(id, &params) {
             let name = self.prompt_name();
@@ -1008,6 +1045,27 @@ impl WordApp {
         }
         let document = self.session.document_id();
         let old_path = self.session.path.clone();
+        let old_covered = self.saved_here();
+        let save_path =
+            matches!(id, "file.save" | "file.saveAs").then(|| params.get("path").and_then(Value::as_str).map(std::path::PathBuf::from)).flatten();
+        // ［名前を付けて保存］で別のパスへ移る前に、待っている自動保存を元のファイルへ書く（M365 では、移る前の編集は
+        // 元のファイルに保存済み）。自動保存は `session.path` へその場で書くだけで予約を残さないので、ここで書けば、
+        // 移ったあとに古いパスへ書くものは残らない
+        if let Some(to) = &save_path
+            && Some(to) != old_path.as_ref()
+            && self.autosaves()
+            && self.session.dirty
+        {
+            let _ = self.write_autosave();
+        }
+        // 最初のフレームより前の `file.open` は、ホストが起動時に渡した文書。パスワードの確認で開くのが
+        // あとになっても対象のままにするため、開けたかどうかによらずパスを覚える
+        if id == "file.open"
+            && !self.started
+            && let Some(path) = params.get("path").and_then(Value::as_str)
+        {
+            self.cover_for_autosave(std::path::PathBuf::from(path));
+        }
         let r = self.session.run(id, &params).map_err(|e| e.to_string());
         // Copy and Cut put what they took on the system clipboard, whichever control ran them
         // (the ribbon, a context menu, the native menu, or the Cmd+C/X event). Only the key event
@@ -1022,19 +1080,28 @@ impl WordApp {
         // When the document has been replaced (not when Open only showed its picker), a pending
         // "Save changes?" and AutoSave's go-ahead were both about the old one.
         if self.session.document_id() != document {
-            self.autosave_path = None;
+            self.document_replaced();
             if matches!(self.dialog, Some(dialogs::Dialog::SaveChanges { .. })) {
                 self.dialog = None;
             }
             crate::table_pen::stop(self);
         }
         // An explicit save to the document's own file lets AutoSave keep writing there.
+        // BrowserOS（cloud_autosave）では、自動保存してよいファイル（起動時の文書）か、そこから・名前の無い文書から
+        // ［名前を付けて保存］した先だけにする。［開く］で開いた見本を Ctrl+S しても、そのあと自動では書かない
         if let Ok(v) = &r
             && matches!(id, "file.save" | "file.saveAs")
             && v.get("saved").and_then(Value::as_bool) == Some(true)
             && v.get("path").and_then(Value::as_str).map(std::path::Path::new) == self.session.path.as_deref()
+            && let Some(path) = self.session.path.clone()
         {
-            self.autosave_path = self.session.path.clone();
+            let saved_as = old_path.as_ref() != Some(&path);
+            if !self.cloud_autosave || self.autosave_covered.contains(&path) || (saved_as && (old_covered || old_path.is_none())) {
+                self.cover_for_autosave(path.clone());
+                self.autosave_path = Some(path);
+            } else {
+                self.autosave_path = None;
+            }
         }
         // A renamed file is the same file: AutoSave keeps covering it, and Recent drops the old name.
         if r.is_ok()
@@ -1043,6 +1110,9 @@ impl WordApp {
         {
             if self.autosave_path.as_ref() == Some(&old) {
                 self.autosave_path = self.session.path.clone();
+                if let Some(path) = self.session.path.clone() {
+                    self.cover_for_autosave(path);
+                }
             }
             let old = old.to_string_lossy();
             self.ui.recent.retain(|r| *r != old);
@@ -1313,6 +1383,7 @@ impl WordApp {
         }
         // A comment draft the document refuses is an unsaved change: the prompt can drop it.
         let refused = panes::flush_comment_drafts(self).is_err();
+        self.autosave_before_leaving();
         if !self.session.dirty && !self.save_unconfirmed() && !refused {
             return true;
         }
@@ -1345,7 +1416,9 @@ impl WordApp {
 
     fn after_command(&mut self, id: &str) {
         options::sync(self);
-        self.canvas.caret_visible_since = now_ms();
+        let now = now_ms();
+        self.canvas.caret_visible_since = now;
+        self.note_change(now);
         if id == "view.outline" {
             self.ui.nav_tab = "headings".into();
         }
@@ -1949,6 +2022,7 @@ impl WordApp {
 
     /// Per-frame logic before layout: control requests, screenshots, shortcuts, file drops.
     pub fn logic(&mut self, ctx: &egui::Context) {
+        self.started = true;
         let lang = i18n::Lang::from_pref(&self.ui.language);
         i18n::set_current(lang);
         // New documents are written in the interface's language when WordCraft can proof it
@@ -2027,7 +2101,7 @@ impl WordApp {
         let document = self.session.document_id();
         self.session.recovery_tick();
         if self.session.document_id() != document {
-            self.autosave_path = None;
+            self.document_replaced();
             self.dialog = None;
             self.ui.backstage = false;
             self.canvas.want_focus = true;
@@ -2119,6 +2193,8 @@ impl WordApp {
     /// Why AutoSave can't cover the document, or `None` when it can: it writes only a file the
     /// user saved to in this session, in a format that keeps everything, and never in the browser
     /// (a page can't write to the user's files; saving there is a download, #176).
+    /// BrowserOS（[`Self::set_autosave_default`]）では、起動時に渡された文書とそこから［名前を付けて保存］した先も、
+    /// 保存しなくても対象になる。Word が読み取り専用で開く文書（[`AutoSaveBlock::ReadOnly`]）は対象にしない。
     pub fn autosave_block(&self) -> Option<AutoSaveBlock> {
         if self.services.download.is_some() {
             return Some(AutoSaveBlock::Browser);
@@ -2128,7 +2204,16 @@ impl WordApp {
             let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
             return Some(AutoSaveBlock::Format { name });
         }
+        if let Some((document, marks)) = self.read_only_open
+            && document == self.session.document_id()
+        {
+            return Some(AutoSaveBlock::ReadOnly { marks });
+        }
         if !self.saved_here() {
+            // BrowserOS で［開く］から開いたファイル（見本など）は、保存しても自動保存の対象にならない
+            if self.cloud_autosave && !self.autosave_covered.contains(path) {
+                return Some(AutoSaveBlock::Opened);
+            }
             return Some(AutoSaveBlock::NotSavedHere);
         }
         None
@@ -2147,22 +2232,143 @@ impl WordApp {
         if on && let Some(block) = self.autosave_block() {
             return Err(block.reason());
         }
-        self.autosave = on;
-        self.session.autosave = on;
+        self.choose_autosave(on);
         Ok(json!({"value": on}))
     }
 
-    /// AutoSave: write a saved document a couple of seconds after the last change. A failure is
-    /// shown in the status bar and turns AutoSave off for the file until the user saves it again.
-    fn autosave_tick(&mut self, now: f64) {
-        if self.autosaves() && self.session.dirty && now - self.last_autosave > 2500.0 && now - self.canvas.caret_visible_since > 1500.0 {
-            self.last_autosave = now;
-            if let Err(e) = self.session.run("file.save", &json!({})) {
-                log::warn!("AutoSave failed: {e}");
-                self.autosave_path = None;
-                self.status(i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", &e.to_string())]));
-            }
+    /// 学習者がスイッチ・［オプション］で自動保存をオン・オフした。選んだ値は `ui.json`（[`UiState::autosave`]）に残し、
+    /// 次に起動したときはホストの既定より優先する。
+    pub(crate) fn choose_autosave(&mut self, on: bool) {
+        self.autosave = on;
+        self.session.autosave = on;
+        self.ui.autosave = Some(on);
+    }
+
+    /// BrowserOS での既定値（オン）を入れる。学習者がスイッチで選んだ値が保存されていれば、そちらを優先する。
+    ///
+    /// 呼ぶと、Microsoft 365 で OneDrive の文書を開いたときと同じく、起動時に渡された文書（最初のフレームより前に
+    /// `file.open` した文書）と、それを［名前を付けて保存］した先を、保存しなくても自動保存する。［開く］で開いたほかの
+    /// ファイルと、名前の無い新しい文書（［名前を付けて保存］するまで）は書かない。`file.open` の前後どちらで呼んでもよい。
+    ///
+    /// @param on 学習者がまだ選んでいないときの自動保存のオン・オフ
+    pub fn set_autosave_default(&mut self, on: bool) {
+        self.cloud_autosave = true;
+        let on = self.ui.autosave.unwrap_or(on);
+        self.autosave = on;
+        self.session.autosave = on;
+        if self.autosave_path.is_none() {
+            self.autosave_path = self.covered_path();
         }
+    }
+
+    /// 待っている自動保存を、今すぐ書く（［できた！］の判定の前に、演習画面が windowserver を通して頼む）。
+    /// 書き終えてから戻る。待っているものが無ければ何もせず Ok。自動保存がオフのとき・対象でない文書のときも Ok（何も書かない）。
+    ///
+    /// 保存してはいけない最中（[`AutoSaveHold`]: パスワード・差し込み印刷・名前の変更などのダイアログ、ファイルを選ぶ画面、
+    /// 文字の変換中）は書かずに Err を返す。入力中のコメントは Ctrl+S と同じく文書に入れてから書く。
+    ///
+    /// @return 書けた・書くものが無かったら Ok。書けなかったら学習者に見せる日本語の理由
+    pub fn flush_autosave(&mut self) -> Result<(), String> {
+        if !self.autosaves() || !(self.session.dirty || panes::has_comment_drafts(self)) {
+            return Ok(());
+        }
+        if let Some(hold) = self.autosave_hold() {
+            return Err(hold.reason().to_string());
+        }
+        // 入力中のコメントは Ctrl+S（`run` の flush_comment_drafts）と同じく文書に入れる。入らなかったものは状態欄に出して、残りを書く
+        if panes::has_comment_drafts(self)
+            && let Err(e) = panes::flush_comment_drafts(self)
+        {
+            self.status(e);
+        }
+        if !self.session.dirty {
+            return Ok(());
+        }
+        self.write_autosave().map_err(|e| format!("自動保存できませんでした: {e}"))
+    }
+
+    /// BrowserOS（`cloud_autosave`）で、文書を閉じる・入れ替える前に、自動保存している文書の待っている分を書く。
+    /// 書けなければ（保存してはいけない最中・書き込みの失敗）文書は変更ありのまま残り、呼び出し元の「保存しますか」が出る。
+    /// デスクトップ版はこれまでどおり、自動保存がオンでも「保存しますか」で確かめる。
+    fn autosave_before_leaving(&mut self) {
+        if self.cloud_autosave && self.autosaves() && self.session.dirty && self.autosave_hold().is_none() {
+            let _ = self.write_autosave();
+        }
+    }
+
+    /// 今は保存してはいけない理由。無ければ `None`（[`AutoSaveHold`]）。
+    fn autosave_hold(&self) -> Option<AutoSaveHold> {
+        if self.file_dialog_open() {
+            return Some(AutoSaveHold::FileDialog);
+        }
+        if self.dialog.as_ref().is_some_and(dialogs::Dialog::holds_autosave) {
+            return Some(AutoSaveHold::Dialog);
+        }
+        // Word の文字は打ったその場で文書に入るので、入力中でも保存してよい。入っていないのは変換中の文字（IME の
+        // 未確定の文字）だけで、こちらから確定させると IME の状態と食い違うため、確定するまで待つ
+        if !self.canvas.ime_preedit.is_empty() {
+            return Some(AutoSaveHold::Composing);
+        }
+        None
+    }
+
+    /// 文書が変わったら、その時刻を覚える（編集が止まってから保存するため）。
+    fn note_change(&mut self, now: f64) {
+        if self.session.rev() != self.seen_rev {
+            self.seen_rev = self.session.rev();
+            self.last_change = now;
+        }
+    }
+
+    /// 文書が入れ替わった（開く・新規・回復）。自動保存の許可はその文書について決め直す。
+    fn document_replaced(&mut self) {
+        self.autosave_path = self.covered_path();
+        let marks = wordcraft_engine::io::read_only_marks(&self.session.doc);
+        self.read_only_open = marks.any().then(|| (self.session.document_id(), marks));
+        self.seen_rev = self.session.rev();
+    }
+
+    /// 今の文書のパスが、BrowserOS で保存しなくても自動保存してよいファイルなら、そのパス。
+    fn covered_path(&self) -> Option<std::path::PathBuf> {
+        self.session.path.clone().filter(|p| self.cloud_autosave && self.autosave_covered.contains(p))
+    }
+
+    /// `path` を、BrowserOS で自動保存してよいファイルに加える。
+    fn cover_for_autosave(&mut self, path: std::path::PathBuf) {
+        if !self.autosave_covered.contains(&path) {
+            self.autosave_covered.push(path);
+        }
+    }
+
+    /// AutoSave: write a saved document a moment after the last change. A failure is
+    /// shown in the status bar and turns AutoSave off for the file until the user saves it again.
+    /// 編集が止まって [`AUTOSAVE_IDLE_MS`] たち、前の保存から `autosave_gap` たってから書く。
+    /// 保存してはいけない最中（[`AutoSaveHold`]）は待ち、終わったら書く。
+    fn autosave_tick(&mut self, now: f64) {
+        self.note_change(now);
+        if !self.autosaves() || !self.session.dirty || self.autosave_hold().is_some() {
+            return;
+        }
+        if now - self.last_change < AUTOSAVE_IDLE_MS || now - self.last_autosave < self.autosave_gap {
+            return;
+        }
+        let _ = self.write_autosave();
+    }
+
+    /// 自動保存を今のパスへ書く。保存は描画と同じスレッドで走るので、写真の入った大きな文書で保存に時間が
+    /// かかったときは、次の保存までの間をその 10 倍あけ（`autosave_gap`）、保存で固まる時間を全体の 1 割までに抑える。
+    fn write_autosave(&mut self) -> Result<(), String> {
+        let start = now_ms();
+        let r = self.session.run("file.save", &json!({})).map(|_| ()).map_err(|e| e.to_string());
+        let end = now_ms();
+        self.last_autosave = end;
+        self.autosave_gap = ((end - start) * 10.0).max(AUTOSAVE_MIN_GAP_MS);
+        if let Err(e) = &r {
+            log::warn!("AutoSave failed: {e}");
+            self.autosave_path = None;
+            self.status(i18n::fmt(tl!("AutoSave failed: {error}. Save the document to turn AutoSave back on."), &[("error", e)]));
+        }
+        r
     }
 
     /// Read a Control-click as the right-click on macOS, then inject synthetic input events from
@@ -2470,6 +2676,11 @@ pub enum AutoSaveBlock {
     Format { name: String },
     /// A file that was opened but not yet saved in this session.
     NotSavedHere,
+    /// BrowserOS（[`WordApp::set_autosave_default`]）で、［開く］から開いたファイル（見本など）。起動時に渡された文書と、
+    /// そこから［名前を付けて保存］した先だけを自動保存する。
+    Opened,
+    /// Word なら読み取り専用で開く文書（最終版・書き込みパスワード・読み取り専用の推奨）。Ctrl+S では保存でき、印は残る。
+    ReadOnly { marks: wordcraft_engine::io::ReadOnlyMarks },
 }
 
 impl AutoSaveBlock {
@@ -2487,14 +2698,54 @@ impl AutoSaveBlock {
             AutoSaveBlock::NotSavedHere => {
                 tl!("Save the document to turn on AutoSave (a file you have only opened isn't rewritten until you save it)").to_string()
             }
+            AutoSaveBlock::Opened => tl!("AutoSave is off for files you open yourself. Save (Ctrl+S) keeps your changes.").to_string(),
+            AutoSaveBlock::ReadOnly { marks } => {
+                let why = if marks.marked_final {
+                    tl!("This document is marked as final")
+                } else if marks.write_password {
+                    tl!("This document has a password to modify")
+                } else {
+                    tl!("This document recommends opening it read-only")
+                };
+                i18n::fmt(tl!("{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes."), &[("why", why)])
+            }
         }
     }
 
     /// Whether Save As can lift the block (everywhere but the browser).
+    /// 読み取り専用の印は［名前を付けて保存］した先にも残り、［開く］で開いたファイルは保存し直しても対象にならない。
     pub fn save_as_helps(&self) -> bool {
-        !matches!(self, AutoSaveBlock::Browser)
+        !matches!(self, AutoSaveBlock::Browser | AutoSaveBlock::Opened | AutoSaveBlock::ReadOnly { .. })
     }
 }
+
+/// 自動保存を待つ、保存してはいけない最中（[`WordApp::flush_autosave`]）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AutoSaveHold {
+    /// 文書の途中の操作を確かめるダイアログ（パスワード、差し込み印刷、名前の変更、保存の確認など。[`dialogs::Dialog::holds_autosave`]）。
+    Dialog,
+    /// ファイルを選ぶ画面（［名前を付けて保存］［開く］）。
+    FileDialog,
+    /// 変換中の文字（IME の未確定の文字）がある。
+    Composing,
+}
+
+impl AutoSaveHold {
+    /// 学習者に見せる理由。演習画面の［できた！］の前の書き出し（`flush_autosave`）が返すので、
+    /// 画面の言語によらず日本語にする（BrowserOS の演習は日本語）。
+    pub fn reason(&self) -> &'static str {
+        match self {
+            AutoSaveHold::Dialog => "ダイアログを閉じてから、もう一度［できた！］を押してください",
+            AutoSaveHold::FileDialog => "ファイルを選ぶ画面を閉じてから、もう一度［できた！］を押してください",
+            AutoSaveHold::Composing => "変換中の文字を確定してから、もう一度［できた！］を押してください",
+        }
+    }
+}
+
+/// 編集が止まってから自動保存するまでの時間（ms）。
+const AUTOSAVE_IDLE_MS: f64 = 2000.0;
+/// 続けて自動保存するときにあける、いちばん短い間（ms）。
+const AUTOSAVE_MIN_GAP_MS: f64 = 5000.0;
 
 /// Whether saving to `name` keeps the whole document (the formats `file.save` treats as the
 /// document's own file, including macro-enabled documents and templates); anything else is a
@@ -6539,6 +6790,337 @@ mod tests {
         assert!(!a.autosaves());
         let err = a.run("file.autosave", json!({"value": true})).unwrap_err();
         assert!(err.contains("browser"), "{err}");
+    }
+
+    /// BrowserOS の自動保存のテスト用: ホストと同じく既定をオンにし、起動時の文書として `path` を開いた app。
+    fn launched(path: &std::path::Path) -> WordApp {
+        let mut a = app();
+        a.set_autosave_default(true);
+        a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
+        a.started = true;
+        a
+    }
+
+    fn body_on_disk(path: &std::path::Path) -> String {
+        wordcraft_engine::io::open_path(path).unwrap().plain_text(wordcraft_doc::StoryRef::Body)
+    }
+
+    /// パッケージ（zip）の中の 1 つのパートを文字列で読む。
+    fn zip_part(path: &std::path::Path, name: &str) -> String {
+        let mut z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut z.by_name(name).unwrap(), &mut s).unwrap();
+        s
+    }
+
+    /// R2・R10: BrowserOS では起動時に渡された文書を、保存しなくても既定で自動保存する。
+    /// あとで［開く］から開いた見本は、Ctrl+S で保存しても自動では書かない。
+    #[test]
+    fn browseros_autosaves_the_launch_document_but_not_files_opened_later() {
+        let dir = scratch("cloud-launch");
+        let path = docx_on_disk(&dir, "Exercise");
+        let mut a = launched(&path);
+        assert!(a.autosaves(), "起動時の文書は保存しなくても自動保存の対象");
+        a.run("text.insert", json!({"text": "Typed "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(!a.session.dirty);
+        assert!(body_on_disk(&path).contains("Typed Exercise"));
+
+        let samples = dir.join("samples");
+        std::fs::create_dir_all(&samples).unwrap();
+        let sample = docx_on_disk(&samples, "Sample");
+        let before = std::fs::read(&sample).unwrap();
+        a.run("file.open", json!({"path": sample.to_string_lossy()})).unwrap();
+        assert_eq!(a.autosave_block(), Some(AutoSaveBlock::Opened));
+        assert!(!a.autosave_block().unwrap().save_as_helps());
+        a.run("text.insert", json!({"text": "Note "})).unwrap();
+        a.autosave_tick(now_ms() + 20_000.0);
+        assert_eq!(std::fs::read(&sample).unwrap(), before, "見本には自動で書かない");
+        a.run("file.save", json!({})).unwrap();
+        assert!(!a.autosaves(), "Ctrl+S で保存しても、［開く］で開いたファイルは自動保存の対象にならない");
+        let after_ctrl_s = std::fs::read(&sample).unwrap();
+        a.run("text.insert", json!({"text": "More "})).unwrap();
+        a.autosave_tick(now_ms() + 30_000.0);
+        assert_eq!(std::fs::read(&sample).unwrap(), after_ctrl_s);
+
+        // 起動時の文書を開き直せば、また対象になる。自動保存している文書は「保存しますか」を出さずに書いてから閉じる
+        a.run("file.save", json!({})).unwrap();
+        a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
+        assert!(a.autosaves());
+        a.run("text.insert", json!({"text": "Last "})).unwrap();
+        a.run("file.open", json!({"path": sample.to_string_lossy()})).unwrap();
+        assert_eq!(prompt(&a), None);
+        assert!(body_on_disk(&path).contains("Last Typed Exercise"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R10: 学習者がスイッチで選んだ値は ui.json に残り、次の起動ではホストの既定より優先する。
+    /// `set_autosave_default` と `file.open`・設定の読み込みは、どの順で呼んでもよい。
+    #[test]
+    fn the_learners_autosave_choice_is_kept_and_wins_over_the_default() {
+        let dir = scratch("cloud-pref");
+        let path = docx_on_disk(&dir, "Exercise");
+        let mut a = app();
+        a.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
+        assert!(!a.autosaves(), "既定が入る前は、開いただけの文書を書かない");
+        a.set_autosave_default(true);
+        assert!(a.autosaves(), "file.open のあとに既定を入れても起動時の文書が対象になる");
+        assert_eq!(a.prefs().autosave, None, "既定は設定に書かない");
+        a.run("file.autosave", json!({})).unwrap();
+        assert!(!a.autosaves());
+        let saved = serde_json::to_vec(&a.prefs()).unwrap();
+
+        let mut b = app();
+        b.apply_prefs(UiState::from_json(&saved).unwrap());
+        b.set_autosave_default(true);
+        b.run("file.open", json!({"path": path.to_string_lossy()})).unwrap();
+        assert!(!b.autosave && !b.autosaves(), "学習者がオフにしたものは次もオフ");
+        let mut c = app();
+        c.set_autosave_default(true);
+        c.apply_prefs(UiState::from_json(&saved).unwrap());
+        assert!(!c.autosave, "設定をあとで読んでも、学習者の値が勝つ");
+
+        // オフでも Ctrl+S は効く
+        b.run("text.insert", json!({"text": "Saved "})).unwrap();
+        b.autosave_tick(now_ms() + 10_000.0);
+        assert!(b.session.dirty, "オフなので自動では書かない");
+        b.run("file.save", json!({})).unwrap();
+        assert!(body_on_disk(&path).contains("Saved Exercise"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R2: 名前の無い新しい文書は［名前を付けて保存］するまで書かず、保存した先は自動保存する。
+    #[test]
+    fn an_untitled_document_is_autosaved_only_after_save_as() {
+        let dir = scratch("cloud-untitled");
+        let path = docx_on_disk(&dir, "Exercise");
+        let mut a = launched(&path);
+        a.run("file.new", json!({})).unwrap();
+        a.run("text.insert", json!({"text": "Merged letter"})).unwrap();
+        assert_eq!(a.autosave_block(), Some(AutoSaveBlock::Unsaved));
+        let out = dir.join("letters.docx");
+        a.run("file.saveAs", json!({"path": out.to_string_lossy()})).unwrap();
+        assert!(a.autosaves());
+        a.run("text.insert", json!({"text": " signed"})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(body_on_disk(&out).contains("Merged letter signed"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R3: 今のパスの形式のまま書く。テンプレートはテンプレートのまま、RTF は RTF のまま。
+    /// アプリ本来の形式でないファイル（テキスト）は、起動時の文書でも自動保存しない。
+    #[test]
+    fn autosave_keeps_the_files_format_and_package_type() {
+        let dir = scratch("cloud-format");
+        let mut s = Session::new(wordcraft_doc::Document::from_text("Template"));
+        let dotx = dir.join("letter.dotx");
+        s.run("file.save", &json!({"path": dotx.to_string_lossy()})).unwrap();
+        let rtf = dir.join("memo.rtf");
+        s.run("file.save", &json!({"path": rtf.to_string_lossy()})).unwrap();
+
+        let mut a = launched(&dotx);
+        a.run("text.insert", json!({"text": "Dear "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(!a.session.dirty);
+        assert!(zip_part(&dotx, "[Content_Types].xml").contains("wordprocessingml.template.main+xml"), "テンプレートのまま");
+        assert!(body_on_disk(&dotx).contains("Dear Template"));
+
+        let mut b = launched(&rtf);
+        b.run("text.insert", json!({"text": "Note "})).unwrap();
+        b.autosave_tick(now_ms() + 10_000.0);
+        assert!(!b.session.dirty);
+        assert!(std::fs::read(&rtf).unwrap().starts_with(b"{\\rtf"), "RTF のまま");
+        assert!(body_on_disk(&rtf).contains("Note Template"));
+
+        let txt = dir.join("notes.txt");
+        std::fs::write(&txt, "Plain").unwrap();
+        let mut c = launched(&txt);
+        assert_eq!(c.autosave_block(), Some(AutoSaveBlock::Format { name: "notes.txt".into() }));
+        c.run("text.insert", json!({"text": "Typed "})).unwrap();
+        c.autosave_tick(now_ms() + 10_000.0);
+        assert_eq!(std::fs::read_to_string(&txt).unwrap(), "Plain");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R4: ［名前を付けて保存］の前の編集は元のファイルへ書き、そのあとは新しいパスにだけ書く。
+    #[test]
+    fn save_as_writes_pending_changes_to_the_old_file_first_then_only_the_new_one() {
+        let dir = scratch("cloud-save-as");
+        let path = docx_on_disk(&dir, "Draft");
+        let mut a = launched(&path);
+        a.run("text.insert", json!({"text": "Before "})).unwrap();
+        let copy = dir.join("copy.docx");
+        a.run("file.saveAs", json!({"path": copy.to_string_lossy()})).unwrap();
+        assert!(body_on_disk(&path).contains("Before Draft"), "移る前の編集は元のファイルにも入る");
+        let original = std::fs::read(&path).unwrap();
+        assert_eq!(a.session.path.as_deref(), Some(copy.as_path()));
+        assert!(a.autosaves(), "起動時の文書から保存した先も対象");
+        a.run("text.insert", json!({"text": "After "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(body_on_disk(&copy).contains("Before After Draft"));
+        assert_eq!(std::fs::read(&path).unwrap(), original, "古いパスには書かない");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R6: 暗号化と編集の制限は自動保存でも残る。最終版・書き込みパスワード・読み取り専用の推奨の印がある
+    /// 文書は自動保存せず、Ctrl+S で保存しても印は残る。
+    #[test]
+    fn autosave_keeps_protection_and_skips_documents_word_opens_read_only() {
+        let dir = scratch("cloud-protect");
+        let path = dir.join("secret.docx");
+        let mut s = Session::new(wordcraft_doc::Document::from_text("Secret"));
+        s.run("review.restrict", &json!({"mode": "trackedChanges"})).unwrap();
+        s.run("file.save", &json!({"path": path.to_string_lossy(), "password": "pw1234"})).unwrap();
+        let mut a = app();
+        a.set_autosave_default(true);
+        a.run("file.open", json!({"path": path.to_string_lossy(), "password": "pw1234"})).unwrap();
+        a.started = true;
+        assert!(a.autosaves());
+        a.run("text.insert", json!({"text": "Edited "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(!a.session.dirty);
+        assert!(wordcraft_engine::io::open_path(&path).is_err(), "暗号化したまま");
+        let mut b = Session::new(wordcraft_doc::Document::new());
+        b.run("file.open", &json!({"path": path.to_string_lossy(), "password": "pw1234"})).unwrap();
+        assert!(b.doc.plain_text(wordcraft_doc::StoryRef::Body).contains("Edited"));
+        assert_eq!(b.doc.settings.protection.as_deref(), Some("trackedChanges"), "編集の制限も残る");
+
+        // 最終版と、書き込みパスワード（読み取り専用の推奨つき）
+        let marked = dir.join("final.docx");
+        let mut d = wordcraft_doc::Document::from_text("Final");
+        d.custom_props.push(wordcraft_doc::CustomProp { name: "_MarkAsFinal".into(), kind: "bool".into(), value: "true".into() });
+        d.passthrough.insert(
+            "wordcraft:settings.orig".into(),
+            std::sync::Arc::new(
+                br#"<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:writeProtection w:recommended="1" w:algorithmName="SHA-512" w:hashValue="abc=" w:saltValue="def=" w:spinCount="100000"/></w:settings>"#.to_vec(),
+            ),
+        );
+        Session::new(d).run("file.save", &json!({"path": marked.to_string_lossy()})).unwrap();
+        let mut c = launched(&marked);
+        let Some(AutoSaveBlock::ReadOnly { marks }) = c.autosave_block() else { panic!("{:?}", c.autosave_block()) };
+        assert!(marks.marked_final && marks.write_password && marks.read_only_recommended);
+        assert!(!c.autosave_block().unwrap().save_as_helps());
+        let before = std::fs::read(&marked).unwrap();
+        c.run("text.insert", json!({"text": "Changed "})).unwrap();
+        c.autosave_tick(now_ms() + 10_000.0);
+        assert_eq!(c.flush_autosave(), Ok(()), "対象でない文書の書き出しは何もしない");
+        assert_eq!(std::fs::read(&marked).unwrap(), before, "読み取り専用で開く文書は自動で書かない");
+        c.run("file.save", json!({})).unwrap();
+        let reopened = wordcraft_engine::io::open_path(&marked).unwrap();
+        assert_eq!(wordcraft_engine::io::read_only_marks(&reopened), marks, "Ctrl+S でも印は残る");
+        assert!(zip_part(&marked, "word/settings.xml").contains("w:writeProtection"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R7・R1: 保存してはいけない最中（確かめているダイアログ・ファイルを選ぶ画面・変換中の文字）は自動保存を待ち、
+    /// 書き出しは理由を返す。終わったら書く。
+    #[test]
+    fn autosave_waits_while_a_dialog_or_composition_is_open() {
+        let dir = scratch("cloud-hold");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        let before = std::fs::read(&path).unwrap();
+        a.run("text.insert", json!({"text": "Typed "})).unwrap();
+        a.dialog = Some(dialogs::Dialog::SaveChanges {
+            name: "contract".into(),
+            then: "file.new".into(),
+            params: json!({}),
+            document: a.session.document_id(),
+            message: String::new(),
+        });
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert_eq!(std::fs::read(&path).unwrap(), before, "ダイアログの間は書かない");
+        let err = a.flush_autosave().unwrap_err();
+        assert!(err.contains("ダイアログを閉じて"), "{err}");
+        a.dialog = None;
+
+        a.canvas.ime_preedit = "か".into();
+        assert!(a.flush_autosave().unwrap_err().contains("確定"));
+        a.canvas.ime_preedit.clear();
+
+        // ［フォント］のような、OK まで文書を変えないダイアログは待たない
+        let font = dialogs::Dialog::open("font", &mut a);
+        a.dialog = font;
+        assert!(a.dialog.is_some());
+        a.autosave_tick(now_ms() + 20_000.0);
+        assert!(!a.session.dirty, "閉じたあと・待たないダイアログなら書く");
+        assert!(body_on_disk(&path).contains("Typed Body"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R1: 書き出しは、編集が止まるのを待たずに今すぐ書く。書くものが無い・オフのときは何もせず Ok。
+    #[test]
+    fn flush_autosave_writes_pending_changes_now() {
+        let dir = scratch("cloud-flush");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        assert_eq!(a.flush_autosave(), Ok(()), "書くものが無い");
+        a.run("text.insert", json!({"text": "Now "})).unwrap();
+        a.autosave_tick(now_ms());
+        assert!(a.session.dirty, "編集の直後は自動保存はまだ書かない");
+        assert_eq!(a.flush_autosave(), Ok(()));
+        assert!(!a.session.dirty);
+        assert!(body_on_disk(&path).contains("Now Body"));
+
+        a.run("file.autosave", json!({"value": false})).unwrap();
+        a.run("text.insert", json!({"text": "Off "})).unwrap();
+        assert_eq!(a.flush_autosave(), Ok(()), "オフなら何もしない");
+        assert!(a.session.dirty);
+        assert!(!body_on_disk(&path).contains("Off "));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R9: 自動保存のあとも、元に戻す・やり直しが使える。
+    #[test]
+    fn undo_and_redo_work_after_an_autosave() {
+        let dir = scratch("cloud-undo");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        a.run("text.insert", json!({"text": "One "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(!a.session.dirty);
+        a.run("edit.undo", json!({})).unwrap();
+        assert!(!body_text(&a).contains("One "), "保存のあとも元に戻せる");
+        assert!(a.session.dirty, "元に戻したのも変更");
+        a.run("edit.redo", json!({})).unwrap();
+        assert!(body_text(&a).contains("One Body"));
+        a.autosave_tick(now_ms() + 20_000.0);
+        assert!(body_on_disk(&path).contains("One Body"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R8: 文書のプロパティとプライバシーのオプションの変更も、自動保存で書く。
+    #[test]
+    fn property_and_privacy_changes_are_autosaved() {
+        let dir = scratch("cloud-props");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        a.run("file.properties", json!({"title": "Report"})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert_eq!(wordcraft_engine::io::open_path(&path).unwrap().core.title, "Report");
+        a.run("file.privacyOptions", json!({"removePersonalInfo": true})).unwrap();
+        a.autosave_tick(now_ms() + 20_000.0);
+        assert!(wordcraft_engine::io::open_path(&path).unwrap().settings.remove_personal_info);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 保存に時間がかかったら、続けて保存するときの間をその分あける（4GB の機械でも固まりっぱなしにしない）。
+    #[test]
+    fn autosave_spaces_out_consecutive_saves() {
+        let dir = scratch("cloud-gap");
+        let path = docx_on_disk(&dir, "Body");
+        let mut a = launched(&path);
+        a.run("text.insert", json!({"text": "One "})).unwrap();
+        a.autosave_tick(now_ms() + 10_000.0);
+        assert!(!a.session.dirty);
+        assert!(a.autosave_gap >= AUTOSAVE_MIN_GAP_MS);
+        a.run("text.insert", json!({"text": "Two "})).unwrap();
+        a.last_change = 0.0;
+        a.autosave_tick(a.last_autosave + 1000.0);
+        assert!(a.session.dirty, "前の保存の直後は書かない");
+        a.autosave_tick(a.last_autosave + a.autosave_gap + 1.0);
+        assert!(!a.session.dirty);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Cancelling the Open picker (Mod+O) left the document as it was but turned AutoSave off.

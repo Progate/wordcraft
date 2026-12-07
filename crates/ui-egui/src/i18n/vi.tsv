@@ -2791,3 +2791,10 @@ template	Letter	Thư
 
 # #3013: Insert Table of Figures
 	Include label and number	Bao gồm nhãn và số
+
+# AutoSave on BrowserOS (Progate fork)
+	AutoSave is off for files you open yourself. Save (Ctrl+S) keeps your changes.	Tệp bạn tự mở sẽ không được tự động lưu. Hãy lưu (Ctrl+S) để giữ thay đổi.
+	This document is marked as final	Tài liệu này đã được đánh dấu là bản cuối cùng
+	This document has a password to modify	Tài liệu này có mật khẩu để sửa đổi
+	This document recommends opening it read-only	Tài liệu này khuyên nên mở ở chế độ chỉ đọc
+	{why}, so AutoSave is off. Save (Ctrl+S) keeps your changes.	{why}, nên tính năng tự động lưu đang tắt. Hãy lưu (Ctrl+S) để giữ thay đổi.
