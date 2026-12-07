@@ -45,21 +45,10 @@ pub struct Graphic {
 pub struct Embedded {
     /// The object's markup as a standalone XML element with its namespace declarations (DOCX:
     /// the `a:graphic` of a chart, SmartArt diagram or native ink, an ink `mc:AlternateContent`,
-    /// the `w:object` of an OLE object, or the `w:pict` of a signature line).
+    /// or the `w:object` of an OLE object).
     pub xml: String,
     /// The relationships it uses, by the ids in `xml` (or in its parts, for a SmartArt drawing).
     pub refs: Vec<EmbeddedRef>,
-}
-
-impl Embedded {
-    /// The root element of an ODF embedded object's markup: its files are kept in
-    /// [`crate::Document::passthrough`] for the ODT writer; DOCX shows it as its picture.
-    pub const ODF_OBJECT: &'static str = "<wordcraft:odf-object";
-
-    /// Is it an ODF embedded object (a spreadsheet in an ODT), not Word markup?
-    pub fn is_odf_object(&self) -> bool {
-        self.xml.trim_start().starts_with(Self::ODF_OBJECT)
-    }
 }
 
 /// One relationship an [`Embedded`] object uses.
@@ -127,10 +116,6 @@ pub enum GraphicItem {
         align: TextAlign,
         #[serde(default)]
         font: Option<String>,
-        /// Degrees clockwise the text turns about `rect`'s center as it is drawn (a chart's vertical
-        /// axis title is turned -90°).
-        #[serde(default)]
-        angle: f32,
     },
     /// A picture (`Document::media` key) stretched into `rect`.
     Image { rect: [f32; 4], media: String },
