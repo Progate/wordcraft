@@ -53,6 +53,11 @@ fn rename(s: &mut Session, v: &Value) -> CmdResult {
             {
                 crate::io::rename_file(path, &destination).map_err(CmdError::Failed)?;
             }
+            // 名前の変更では、覚えている印のパスだけを移し、読んだ・書いた版の時刻と大きさは保つ。移った先のファイルを
+            // 読み直すと、ほかの窓が先に保存した新しい版を読んだ版とみなし、次の自動保存がそれを古い中身で上書きする
+            if let Some((stamped, _)) = s.disk_stamp.as_mut().filter(|(stamped, _)| stamped == path) {
+                *stamped = destination.clone();
+            }
             s.path = Some(destination);
         }
     } else {
@@ -71,7 +76,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .pure(),
         CommandSpec::new("file.save", "Save", "File", save)
             .key("Mod+S / Shift+F12 / Alt+Shift+F2")
-            .params(r#"{"path"?: string, "password"?: string (encrypt this and later saves with it, as file.encrypt does), "markup"?: bool (Print Markup for a PDF, PNG, HTML, Markdown or text copy: comments shown; default file.printMarkup), "format"?: "wordml2003" (an .xml file as a Word 2003 XML Document) | "flatopc" (as a Word XML Document, the default; saving over a Word 2003 XML file keeps that format)}"#)
+            .params(r#"{"path"?: string, "password"?: string (encrypt this and later saves with it, as file.encrypt does), "markup"?: bool (Print Markup for a PDF, PNG, HTML, Markdown or text copy: comments shown; default file.printMarkup), "format"?: "wordml2003" (an .xml file as a Word 2003 XML Document) | "flatopc" (as a Word XML Document, the default; saving over a Word 2003 XML file keeps that format), "ifUnchanged"?: bool (AutoSave: refuse instead of overwriting a file another program changed since it was last opened or saved)}"#)
             .pure(),
         CommandSpec::new("file.saveAs", "Save As", "File", save_as).key(super::mac_or("F12 / Mod+Shift+S", "F12 / Alt+F2")).params(r#"{"path": string, "password"?: string, "markup"?: bool, "format"?: string (as file.save)}"#).pure(),
         // Pure: the password must not land in Repeat or a recorded macro, and it isn't an edit
@@ -211,6 +216,8 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
         return sel_result(s);
     };
     let password = p::str(v, "password");
+    // 読んだファイルの印（自動保存がほかのプロセスの書き換えに気づくため）。バイト列で渡された文書には無い
+    let mut stamp = None;
     let (mut doc, encrypted) = if let Some(data) = p::str(v, "data") {
         let bytes = super::insert::base64_decode(data).ok_or_else(|| CmdError::Params("bad base64".into()))?;
         // An empty file (File Explorer's New › Microsoft Word Document makes one) opens as a new
@@ -223,7 +230,9 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     } else if crate::io::is_empty_file(std::path::Path::new(path)) {
         (normal_document(s), false)
     } else {
-        crate::io::open_path_in(std::path::Path::new(path), password, &s.region()).map_err(CmdError::Failed)?
+        let (doc, encrypted, read) = crate::io::open_path_stamped(std::path::Path::new(path), password, &s.region()).map_err(CmdError::Failed)?;
+        stamp = read;
+        (doc, encrypted)
     };
     // Plain text and Markdown carry no language: they are in the editing language.
     let ext = std::path::Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
@@ -237,6 +246,7 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
         super::view::restore_zoom(s, z);
     }
     s.path = Some(path.into());
+    s.disk_stamp = stamp.map(|st| (std::path::PathBuf::from(path), st));
     // Like Word, a document opened with a password is saved with it again.
     if encrypted {
         s.password = password.map(crate::io::Password::new);
@@ -301,11 +311,22 @@ fn save(s: &mut Session, v: &Value) -> CmdResult {
     let password = s.password.as_ref().map(crate::io::Password::as_str);
     // A header/footer just made and left empty isn't saved (#960).
     let copy = super::insert::saved_copy(s);
-    crate::io::save_path_with(&path, copy.as_ref().unwrap_or(&s.doc), password, &opts).map_err(CmdError::Failed)?;
+    // `ifUnchanged`（自動保存）: 最後に読んだ・書いたときから、ほかのプロセスがファイルを書き換えていたら書かない。
+    // 学習者が自分で保存する（Ctrl+S）ときは付けないので、これまでどおり上書きする
+    let expect = match &s.disk_stamp {
+        Some((stamped, stamp)) if p::bool(v, "ifUnchanged") == Some(true) && *stamped == path => Some(*stamp),
+        _ => None,
+    };
+    let written = crate::io::save_path_checked(&path, copy.as_ref().unwrap_or(&s.doc), password, &opts, expect).map_err(CmdError::Failed)?;
     let encrypted = password.is_some() && crate::io::can_encrypt(&path.to_string_lossy());
     if ["docx", "docm", "dotx", "dotm", "odt", "rtf", "json", "xml"].contains(&ext.as_str()) {
         s.path = Some(path.clone());
         s.dirty = false;
+    }
+    // 文書のファイルに書いたら、書いたファイルの印を覚え直す（自分の書き込みはほかのプロセスの書き換えと数えない）。
+    // 文書のファイルでない書き出し（コピー）では変えない
+    if s.path.as_ref() == Some(&path) {
+        s.disk_stamp = Some((path.clone(), written));
     }
     Ok(json!({"saved": true, "path": path.to_string_lossy(), "encrypted": encrypted}))
 }

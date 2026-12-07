@@ -444,6 +444,9 @@ pub struct Session {
     /// Quick Parts / AutoText entries.
     pub building_blocks: std::collections::BTreeMap<String, Fragment>,
     pub autosave: bool,
+    /// `path` のファイルを最後に読んだ・書いたときの印（大きさと更新時刻）。`file.save` の `ifUnchanged`
+    /// （自動保存）は、置き換える直前に今のファイルと比べ、ほかのプロセスが書き換えていたら書かない。
+    pub disk_stamp: Option<(std::path::PathBuf, crate::io::FileStamp)>,
     /// Citation style: APA, MLA, Chicago, IEEE.
     pub bib_style: String,
     /// Mail merge data source and preview.
@@ -676,6 +679,7 @@ impl Session {
             versions: Vec::new(),
             building_blocks: Default::default(),
             autosave: true,
+            disk_stamp: None,
             bib_style,
             merge: Default::default(),
             ui_requests: Vec::new(),
@@ -1123,6 +1127,7 @@ impl Session {
         self.doc.ensure_nonempty();
         self.password = None;
         self.file_name = None;
+        self.disk_stamp = None;
         self.sel = Selection::caret(self.doc.start_of(StoryRef::Body));
         self.pending = None;
         self.typing = None;
@@ -1202,6 +1207,7 @@ impl Session {
             versions: _,
             building_blocks: _,
             autosave: _,
+            disk_stamp: _,
             bib_style: _,
             merge: _,
             ui_requests: _,

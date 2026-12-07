@@ -401,23 +401,115 @@ pub fn open_path_with(path: &std::path::Path, password: Option<&str>) -> Result<
 /// [`open_path_with`] in `region` (see [`open_bytes_in`]).
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub fn open_path_in(path: &std::path::Path, password: Option<&str>, region: &wordcraft_geom::Region) -> Result<(Document, bool), String> {
+    open_path_stamped(path, password, region).map(|(doc, encrypted, _)| (doc, encrypted))
+}
+
+/// ファイルの印: 大きさと更新時刻。文書を読んだ・書いたときの印を覚えておき、自動保存で置き換える直前に
+/// 今のファイルと比べて、ほかのプロセス（同じファイルを開いた別の窓）の書き換えを見分ける。
+/// 更新時刻を持たないファイルシステムでは `modified` が `None` で、大きさだけで比べる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileStamp {
+    pub len: u64,
+    pub modified: Option<std::time::SystemTime>,
+}
+
+impl FileStamp {
+    pub fn of(meta: &std::fs::Metadata) -> FileStamp {
+        FileStamp { len: meta.len(), modified: meta.modified().ok() }
+    }
+
+    /// `path` の今の印。ファイルが無い・読めないときは `None`。
+    pub fn read(path: &std::path::Path) -> Option<FileStamp> {
+        std::fs::metadata(path).ok().map(|m| FileStamp::of(&m))
+    }
+}
+
+/// `save_path_checked` が、ファイルがほかのプロセスに書き換えられていたので書かなかったときのエラーに含む文。
+pub const CHANGED_ELSEWHERE: &str = "the file was changed by another program since WordCraft last read or saved it";
+
+/// `err` が [`CHANGED_ELSEWHERE`] の断りか。
+pub fn is_changed_elsewhere(err: &str) -> bool {
+    err.contains(CHANGED_ELSEWHERE)
+}
+
+/// テストだけで使う、読み込み・保存の途中に割り込む処理（ほかのプロセスの書き込みを差し込む）。
+#[cfg(test)]
+pub(crate) mod race_hook {
+    use std::cell::RefCell;
+
+    /// 割り込む場所。
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub(crate) enum At {
+        /// 開くとき、印を取ったあと・中身を読む前。
+        OpenAfterStamp,
+        /// 保存のとき、文書を組み立てて一時ファイルに書いたあと・今のファイルと比べる前。
+        SaveBeforeCheck,
+    }
+
+    thread_local! {
+        static HOOK: RefCell<Option<(At, Box<dyn FnOnce()>)>> = RefCell::new(None);
+    }
+
+    /// 次に `at` を通るとき、1 度だけ `f` を呼ぶ。
+    pub(crate) fn set(at: At, f: impl FnOnce() + 'static) {
+        HOOK.with(|h| *h.borrow_mut() = Some((at, Box::new(f))));
+    }
+
+    pub(crate) fn run(at: At) {
+        let f = HOOK.with(|h| {
+            let mut h = h.borrow_mut();
+            if h.as_ref().is_some_and(|(a, _)| *a == at) { h.take().map(|(_, f)| f) } else { None }
+        });
+        if let Some(f) = f {
+            f();
+        }
+    }
+}
+
+/// [`open_path_in`] と、読んだファイルの印。印は中身を読む前に、読むのに使う開いたファイルそのものから取る。
+/// 読んでいる間にほかのプロセスが保存しても、古い中身に新しい版の印が付くことはなく（古い印のまま）、
+/// 次の自動保存は今のファイルと比べて書き換えに気づく。
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub fn open_path_stamped(
+    path: &std::path::Path,
+    password: Option<&str>,
+    region: &wordcraft_geom::Region,
+) -> Result<(Document, bool, Option<FileStamp>), String> {
+    use std::io::Read as _;
     crate::file_access::check_read(&path.to_string_lossy())?;
-    let meta = std::fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut file = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let meta = file.metadata().map_err(|e| format!("{}: {e}", path.display()))?;
     if meta.len() > 2 << 30 {
         return Err(format!("{}: file is larger than 2 GB", path.display()));
     }
-    let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let stamp = meta.is_file().then(|| FileStamp::of(&meta));
+    #[cfg(test)]
+    race_hook::run(race_hook::At::OpenAfterStamp);
+    let mut bytes = Vec::with_capacity(meta.len() as usize);
+    file.read_to_end(&mut bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    drop(file);
+    open_read_bytes(path, &bytes, password, region).map(|(doc, encrypted)| (doc, encrypted, stamp))
+}
+
+/// 読んだバイト列から文書を作る（[`open_path_stamped`]）。
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+fn open_read_bytes(
+    path: &std::path::Path,
+    bytes: &[u8],
+    password: Option<&str>,
+    region: &wordcraft_geom::Region,
+) -> Result<(Document, bool), String> {
     let name = path.to_string_lossy();
     if matches!(ext_of(&name).as_str(), "html" | "htm" | "xhtml") {
         // Pictures referenced by a relative path load from beside the HTML file.
         let images = LocalImages::new(path.parent().unwrap_or(std::path::Path::new("")));
-        let html = wordcraft_formats::html::decode(&bytes);
+        let html = wordcraft_formats::html::decode(bytes);
         let mut doc = wordcraft_formats::html::import_on(&html, &|src| images.load(src), &region_page(region));
         fit_pictures(&mut doc);
         opened(&mut doc);
         return Ok((doc, false));
     }
-    open_bytes_in(&name, &bytes, password, region)
+    open_bytes_in(&name, bytes, password, region)
 }
 
 /// The pictures an HTML file names by a path relative to its folder.
@@ -621,6 +713,15 @@ pub fn open_path_in(path: &std::path::Path, password: Option<&str>, _region: &wo
     open_path_with(path, password)
 }
 
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub fn open_path_stamped(
+    path: &std::path::Path,
+    password: Option<&str>,
+    region: &wordcraft_geom::Region,
+) -> Result<(Document, bool, Option<FileStamp>), String> {
+    open_path_in(path, password, region).map(|(doc, encrypted)| (doc, encrypted, None))
+}
+
 pub fn save_path(path: &std::path::Path, doc: &Document) -> Result<(), String> {
     save_path_with(path, doc, None, &ExportOptions::default())
 }
@@ -638,9 +739,123 @@ pub fn save_path_with(path: &std::path::Path, _doc: &Document, _password: Option
     Err(format!("{}: files are saved through the browser on the web", path.display()))
 }
 
+/// [`save_path_with`] で、`expect` があれば、組み立てた文書を一時ファイルに書き終えてから、置き換える直前に
+/// 今のファイルの印と比べ、違えば（ほかのプロセスが書き換えた・消した）置き換えずに [`CHANGED_ELSEWHERE`] で断る。
+/// 返す印は、置き換えたファイルそのもの（一時ファイル）から取る。
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub fn save_path_checked(
+    path: &std::path::Path,
+    doc: &Document,
+    password: Option<&str>,
+    opts: &ExportOptions,
+    expect: Option<FileStamp>,
+) -> Result<FileStamp, String> {
+    crate::file_access::check_write(&path.to_string_lossy())?;
+    let bytes = save_bytes_with(&path.to_string_lossy(), doc, password, opts)?;
+    let check = || {
+        #[cfg(test)]
+        race_hook::run(race_hook::At::SaveBeforeCheck);
+        match expect {
+            Some(stamp) if FileStamp::read(path) != Some(stamp) => Err(std::io::Error::other(CHANGED_ELSEWHERE)),
+            _ => Ok(()),
+        }
+    };
+    safe_save::write_checked(path, &bytes, check).map(|meta| FileStamp::of(&meta)).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+pub fn save_path_checked(
+    path: &std::path::Path,
+    _doc: &Document,
+    _password: Option<&str>,
+    _opts: &ExportOptions,
+    _expect: Option<FileStamp>,
+) -> Result<FileStamp, String> {
+    Err(format!("{}: files are saved through the browser on the web", path.display()))
+}
+
 /// Decode text bytes: UTF-8 (with or without BOM), UTF-16 LE/BE (BOM or sniffed), else the
 /// legacy encoding they look like — GBK, Big5, Shift_JIS, Windows-1252… (see
 /// [`wordcraft_formats::txt::decode`]).
 pub fn decode_text(b: &[u8]) -> String {
     wordcraft_formats::txt::decode(b)
+}
+
+#[cfg(test)]
+mod race_tests {
+    use super::race_hook::{self, At};
+    use crate::Session;
+    use serde_json::json;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("wordcraft-engine-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn saved(path: &std::path::Path, text: &str) {
+        Session::new(wordcraft_doc::Document::from_text(text)).run("file.save", &json!({"path": path.to_string_lossy()})).unwrap();
+    }
+
+    fn body(path: &std::path::Path) -> String {
+        super::open_path(path).unwrap().plain_text(wordcraft_doc::StoryRef::Body)
+    }
+
+    /// 開くときに印を取ってから中身を読むまでの間に別の窓が保存したら、古い中身に新しい版の印は付かず、
+    /// 次の自動保存（ifUnchanged）は書き換えに気づいて書かない。
+    #[test]
+    fn a_save_by_another_window_while_opening_is_not_overwritten_by_autosave() {
+        let dir = scratch("race-open");
+        let path = dir.join("doc.docx");
+        saved(&path, "Old");
+        let other = path.clone();
+        race_hook::set(At::OpenAfterStamp, move || saved(&other, "Newer version from the other window"));
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("file.open", &json!({"path": path.to_string_lossy()})).unwrap();
+        s.run("text.insert", &json!({"text": "Mine "})).unwrap();
+        let err = s.run("file.save", &json!({"ifUnchanged": true})).unwrap_err().to_string();
+        assert!(super::is_changed_elsewhere(&err), "{err}");
+        assert!(body(&path).contains("Newer version"));
+        assert!(s.dirty);
+        s.run("file.save", &json!({})).unwrap();
+        assert!(body(&path).contains("Mine"));
+        s.run("text.insert", &json!({"text": "Again "})).unwrap();
+        s.run("file.save", &json!({"ifUnchanged": true})).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 文書を組み立てて一時ファイルに書いたあと 置き換える前に別のプロセスが書いたら 置き換えない。
+    #[test]
+    fn a_write_between_building_and_replacing_is_not_overwritten() {
+        let dir = scratch("race-save");
+        let path = dir.join("doc.docx");
+        saved(&path, "Old");
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("file.open", &json!({"path": path.to_string_lossy()})).unwrap();
+        s.run("text.insert", &json!({"text": "Mine "})).unwrap();
+        let other = path.clone();
+        race_hook::set(At::SaveBeforeCheck, move || saved(&other, "Written by another process meanwhile"));
+        let err = s.run("file.save", &json!({"ifUnchanged": true})).unwrap_err().to_string();
+        assert!(super::is_changed_elsewhere(&err), "{err}");
+        assert!(body(&path).contains("Written by another process"));
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "一時ファイルを残さない");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 自分で書いたあとの印は書いたファイルそのものの印なので 続けての自動保存は断られない。
+    #[test]
+    fn our_own_saves_do_not_count_as_changes_elsewhere() {
+        let dir = scratch("race-own");
+        let path = dir.join("doc.docx");
+        saved(&path, "Old");
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("file.open", &json!({"path": path.to_string_lossy()})).unwrap();
+        for word in ["One ", "Two ", "Three "] {
+            s.run("text.insert", &json!({"text": word})).unwrap();
+            s.run("file.save", &json!({"ifUnchanged": true})).unwrap();
+        }
+        assert!(body(&path).contains("One Two Three Old"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
