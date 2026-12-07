@@ -10,6 +10,14 @@ holds what the WordCraft crates need to build and run there.
   `cfg(all(target_arch = "wasm32", target_os = "unknown"))`. The web build (wasm-bindgen, `js-sys`, the browser's
   storage and clock) stays as it was; on WASI the crates take the native path (`std::fs`, `std::time`, threads),
   as they do on Linux.
+  Two kinds of `cfg` keep upstream's `target_arch = "wasm32"`, because what they gate does not build for any wasm,
+  BrowserOS included: the native file dialogs and the self-updater (`craft`'s `dialogs` and `update` features in
+  `crates/ui-egui/Cargo.toml`, `UPDATE_APP`, `updates_ui.rs`, and the dialog-unavailable message in
+  `file_dialogs.rs`). Files are still picked through `host.files()`, which `@progate/browser-word` fills with
+  BrowserOS's own file dialog. Upstream's WASI-only `system_offset_secs` (UTC) is removed from
+  `crates/engine/src/cmd.rs`, since WASI and BrowserOS take the native one (chrono's local zone).
+- **craft-libs and egui come from Progate's forks in `@progate/browser-word`** (Progate/craft-libs and Progate/egui,
+  branch `browseros-wordcraft`), which narrow `target_arch = "wasm32"` the same way.
 - **`sys-locale`'s `js` feature is for the web build only** (`crates/ui-egui/Cargo.toml`). On WASI it calls
   wasm-bindgen imports that don't exist. The interface language comes from `WORDCRAFT_LANGUAGE` there.
 - **`parking_lot_core` waits with std's park / unpark on WASI** (`browseros/crates/parking_lot_core`, patched in
@@ -49,7 +57,10 @@ holds what the WordCraft crates need to build and run there.
 Merge upstream `main` into `browseros` (no rebase). The `cfg` change is mechanical: over `crates/` and `apps/`, every
 `target_arch = "wasm32"` that isn't already `all(target_arch = "wasm32", target_os = "unknown")` (or upstream's own
 `all(target_arch = "wasm32", not(target_os = "unknown"))`) becomes the former, except `render::default_threads`, which
-stays on any wasm. The rest is the list above.
+stays on any wasm, and the updater and native dialogs above. An upstream item for `all(target_arch = "wasm32",
+not(target_os = "unknown"))` that duplicates a native one is removed, because the narrowed native one already covers
+WASI. When upstream moves its craft-libs or storytold/egui pin, move Progate/craft-libs and Progate/egui's
+`browseros-wordcraft` to the same commits (→ their `browseros/README.md`). The rest is the list above.
 
 ## License
 

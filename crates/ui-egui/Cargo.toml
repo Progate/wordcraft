@@ -51,7 +51,10 @@ zbus = "=5.19.0"
 # Comment times in the user's own time zone (`local_time.rs`); the web app asks the browser.
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
-# The native file dialogs (rfd) and the self-updater (ureq, ring) do not build for wasm32.
+
+# The native file dialogs (rfd) and the self-updater (ureq, ring) do not build for any wasm32,
+# BrowserOS included (→ browseros/README.md).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 craft = { workspace = true, features = ["dialogs", "update"] }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
