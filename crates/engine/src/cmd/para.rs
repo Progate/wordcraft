@@ -161,6 +161,7 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .params(r#"{"level": 0-8}"#),
         CommandSpec::new("para.restartNumbering", "Restart at 1", "Home › Paragraph › Numbering", restart_numbering),
+        CommandSpec::new("para.continueNumbering", "Continue Numbering", "Home › Paragraph › Numbering", continue_numbering),
         CommandSpec::new("para.moveUp", "Move Paragraph Up", "Home › Paragraph", |s, _| move_paras(s, true))
             .key(if cfg!(target_os = "macos") { "Ctrl+Shift+Up" } else { "Alt+Shift+Up" }),
         CommandSpec::new("para.moveDown", "Move Paragraph Down", "Home › Paragraph", |s, _| move_paras(s, false))
@@ -577,7 +578,8 @@ fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
             let want = wordcraft_doc::numbering::levels_for(kind);
             want.first().is_some_and(|w| {
                 (w.format == wordcraft_doc::section::NumFormat::Bullet) == (l.format == wordcraft_doc::section::NumFormat::Bullet)
-                    && (p::str(v, "kind").is_none() || w.text == l.text)
+                    // "1." and "A." share the text "%1.": the number format tells them apart.
+                    && (p::str(v, "kind").is_none() || (w.text == l.text && w.format == l.format))
             })
         })
     };
@@ -644,6 +646,34 @@ fn restart_numbering(s: &mut Session, _: &Value) -> CmdResult {
                 }
             }
         }
+    }
+    sel_result(s)
+}
+
+/// Continue Numbering: the caret's list counts on from the numbered list before it in the story,
+/// with that list's number format. Bullets in between are passed over.
+fn continue_numbering(s: &mut Session, _: &Value) -> CmdResult {
+    let f = s.sel.focus.clone();
+    let Some(n) = s.doc.para_at(&f).and_then(|p| p.props.numbering).filter(|n| n.num != 0) else {
+        return Err(CmdError::Failed("not in a numbered list".into()));
+    };
+    let paths = s.doc.para_paths(f.story);
+    let numbered =
+        |x: &NumRef| x.num != 0 && s.doc.numbering.level(x.num, x.level).is_some_and(|l| l.format != wordcraft_doc::section::NumFormat::Bullet);
+    let previous = paths
+        .iter()
+        .rev()
+        .filter(|q| **q < f.path)
+        .filter_map(|q| s.doc.para(f.story, q).and_then(|p| p.props.numbering))
+        .find(|x| x.num != n.num && numbered(x));
+    let Some(previous) = previous else {
+        return Err(CmdError::Failed("no numbered list before this one".into()));
+    };
+    for path in paths {
+        let Some(x) = s.doc.para(f.story, &path).and_then(|p| p.props.numbering).filter(|x| x.num == n.num) else { continue };
+        let para = s.doc.para_mut(f.story, &path)?;
+        para.props.numbering = Some(NumRef { num: previous.num, level: x.level });
+        para.touch();
     }
     sel_result(s)
 }

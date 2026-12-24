@@ -3186,6 +3186,9 @@ fn context_menu(app: &mut WordApp, ui: &mut Ui) {
         // A numbered caption under (or over) the picture, shape, text box or chart (#1230).
         item(ui, app, "Insert Caption…", "references.caption", json!({}));
     }
+    if object && let Some((_, None)) = wordcraft_engine::cmd::objects::shape_for_text(&app.session) {
+        item(ui, app, "Add Text", "shape.addText", json!({}));
+    }
     if object {
         ui.menu_button(tl!("Wrap Text"), |ui| crate::ribbon::wrap_text_items(ui, app));
     }

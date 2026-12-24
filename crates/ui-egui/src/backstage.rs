@@ -484,6 +484,11 @@ fn info_page(app: &mut WordApp, ui: &mut Ui) {
                 let _ = app.run("file.encrypt", json!({"password": null}));
             }
         });
+        ui.add_space(18.0);
+        ui.label(egui::RichText::new(tl!("Check for Issues")).font(semibold(15.0)));
+        if ui.button(egui::RichText::new(tl!("Inspect Document…")).font(medium(13.5))).clicked() {
+            let _ = app.run("file.inspect", json!({}));
+        }
         let ui = &mut cols[1];
         ui.label(egui::RichText::new(tl!("Statistics")).font(semibold(15.0)));
         for (l, k) in [("Pages", "pages"), ("Words", "words"), ("Paragraphs", "paragraphs"), ("Sections", "sections"), ("Comments", "comments")] {

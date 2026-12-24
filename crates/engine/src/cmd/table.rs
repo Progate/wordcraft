@@ -171,7 +171,7 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"text"?: string, "title"?: string} (empty clears)"#)),
         t(CommandSpec::new("table.sort", "Sort", "Table Layout › Data", sort_table)
             .params(r#"{"column"?: n, "descending"?: bool, "header"?: bool}"#)),
-        t(CommandSpec::new("table.toText", "Convert to Text", "Table Layout › Data", to_text).params(r#"{"separator"?: "tab|comma|paragraph"}"#)),
+        t(CommandSpec::new("table.toText", "Convert to Text", "Table Layout › Data", to_text).params(r#"{"separator"?: "tab|comma|paragraph|other", "char"?: string (one character, with "other"; default "-")}"#)),
         t(CommandSpec::new("table.formula", "Formula", "Table Layout › Data", formula).params(r#"{"formula"?: "=SUM(ABOVE)"}"#)),
         t(CommandSpec::new("table.selectTable", "Select Table", "Table Layout › Table › Select", |s, _| {
             let (tp, _, _) = cell(s)?;
@@ -895,9 +895,11 @@ fn sort_table(s: &mut Session, v: &Value) -> CmdResult {
 
 fn to_text(s: &mut Session, v: &Value) -> CmdResult {
     let (tp, _, _) = cell(s)?;
+    let other = p::str(v, "char").and_then(|c| c.chars().next()).unwrap_or('-').to_string();
     let sep = match p::str(v, "separator").unwrap_or("tab") {
         "comma" => ",",
         "paragraph" => "\n",
+        "other" => other.as_str(),
         _ => "\t",
     };
     let story = s.sel.focus.story;

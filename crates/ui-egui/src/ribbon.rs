@@ -1092,6 +1092,8 @@ fn home(app: &mut WordApp, ui: &mut Ui) {
                         }
                     });
                     mi(ui, app, "None", "para.bullets", json!({"off": true}));
+                    ui.separator();
+                    mi(ui, app, "Define New Bullet…", "para.defineBullet", json!({}));
                 });
                 split(ui, app, "numbering", "Numbering", "para.numbering", json!({}), lists.numbering, None, |ui, app| {
                     for (l, k) in [
@@ -1106,7 +1108,11 @@ fn home(app: &mut WordApp, ui: &mut Ui) {
                     }
                     ui.separator();
                     mi(ui, app, "Restart at 1", "para.restartNumbering", json!({}));
+                    mi(ui, app, "Continue Numbering", "para.continueNumbering", json!({}));
                     mi(ui, app, "None", "para.numbering", json!({"off": true}));
+                    ui.separator();
+                    mi(ui, app, "Define New Number Format…", "para.defineNumber", json!({}));
+                    mi(ui, app, "Set Numbering Value…", "para.setNumberingValue", json!({}));
                 });
                 split(ui, app, "multilevel", "Multilevel List", "para.multilevel", json!({}), lists.multilevel, None, |ui, app| {
                     mi(ui, app, "1. 1.1. 1.1.1.", "para.multilevel", json!({"kind": "legal"}));
@@ -1722,7 +1728,7 @@ fn layout(app: &mut WordApp, ui: &mut Ui) {
         });
     });
     group(ui, "Arrange", None, app, |ui, app| {
-        big(ui, app, "position", "Position", "arrange.position", json!({}), false);
+        position_menu(ui, app);
         wrap_menu(ui, app);
         stack(ui, |ui| {
             small(ui, app, "bringForward", Some("Bring Forward"), "Bring Forward", "arrange.bringForward", json!({}), false);
@@ -1730,10 +1736,42 @@ fn layout(app: &mut WordApp, ui: &mut Ui) {
             small(ui, app, "selectionPane", Some("Selection Pane"), "Selection Pane", "arrange.selectionPane", json!({}), false);
         });
         stack(ui, |ui| {
-            small(ui, app, "align", None, "Align", "arrange.align", json!({}), false);
+            align_menu(ui, app, None);
             group_menu(ui, app, None);
             rotate_menu(ui, app, None);
         });
+    });
+}
+
+/// Arrange › Position: the nine places on the page margins, text wrapping round the object.
+fn position_menu(ui: &mut Ui, app: &mut WordApp) {
+    menu_button(ui, app, "position", Some("Position"), "Position", true, "arrange.position", |ui, app| {
+        for (label, preset) in [
+            ("Top Left", "topLeft"),
+            ("Top Center", "topCenter"),
+            ("Top Right", "topRight"),
+            ("Middle Left", "middleLeft"),
+            ("Middle Center", "middleCenter"),
+            ("Middle Right", "middleRight"),
+            ("Bottom Left", "bottomLeft"),
+            ("Bottom Center", "bottomCenter"),
+            ("Bottom Right", "bottomRight"),
+        ] {
+            mi(ui, app, label, "arrange.position", json!({"preset": preset}));
+        }
+    });
+}
+
+/// Arrange › Align: the object against the page margins, across or down.
+fn align_menu(ui: &mut Ui, app: &mut WordApp, label: Option<&str>) {
+    menu_button(ui, app, "align", label, "Align", false, "arrange.align", |ui, app| {
+        for (label, value) in [("Align Left", "left"), ("Align Center", "center"), ("Align Right", "right")] {
+            mi(ui, app, label, "arrange.align", json!({"value": value}));
+        }
+        ui.separator();
+        for (label, value) in [("Align Top", "top"), ("Align Middle", "middle"), ("Align Bottom", "bottom")] {
+            mi(ui, app, label, "arrange.align", json!({"value": value}));
+        }
     });
 }
 
@@ -2008,8 +2046,7 @@ fn review(app: &mut WordApp, ui: &mut Ui) {
     });
     group(ui, "Tracking", Some("review.trackingOptions"), app, |ui, app| {
         let on = app.session.doc.settings.track_changes;
-        let r = big(ui, app, "trackChanges", if on { "Track\nChanges ✓" } else { "Track\nChanges" }, "review.trackChanges", json!({}), false);
-        let _ = r;
+        big(ui, app, "trackChanges", if on { "Track\nChanges ✓" } else { "Track\nChanges" }, "review.trackChanges", json!({}), false);
         stack(ui, |ui| {
             menu_button(
                 ui,
@@ -2025,6 +2062,10 @@ fn review(app: &mut WordApp, ui: &mut Ui) {
                 },
             );
             small(ui, app, "reviewingPane", Some("Reviewing Pane"), "Reviewing Pane", "review.changes", json!({}), false);
+            // Lock Tracking is Restrict Editing to tracked changes; its pane unlocks.
+            let locked = app.session.doc.settings.protection.is_some();
+            let dialog = if locked { "restrictEditing" } else { "lockTracking" };
+            small(ui, app, "restrict", Some("Lock Tracking"), "Lock Tracking", "ui.dialog", json!({"name": dialog}), false);
         });
     });
     group(ui, "Changes", None, app, |ui, app| {
@@ -2418,11 +2459,11 @@ fn shape_format(app: &mut WordApp, ui: &mut Ui) {
     });
     shape_text_group(app, ui);
     group(ui, "Arrange", None, app, |ui, app| {
-        big(ui, app, "position", "Position", "arrange.position", json!({}), false);
+        position_menu(ui, app);
         wrap_menu(ui, app);
         stack(ui, |ui| {
             rotate_menu(ui, app, Some("Rotate"));
-            small(ui, app, "align", Some("Align"), "Align", "arrange.align", json!({}), false);
+            align_menu(ui, app, Some("Align"));
         });
     });
     group(ui, "Size", None, app, |ui, app| {
@@ -2541,6 +2582,18 @@ fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             mi(ui, app, "Sepia", "picture.color", json!({"mode": "sepia"}));
             mi(ui, app, "Washout", "picture.color", json!({"mode": "washout"}));
         });
+        menu_button(ui, app, "picture", Some("Artistic Effects"), "Artistic Effects", true, "picture.effects", |ui, app| {
+            for (l, e) in [
+                ("None", "none"),
+                ("Blur", "blur"),
+                ("Sharpen", "sharpen"),
+                ("Invert", "invert"),
+                ("Posterize", "posterize"),
+                ("Pixelate", "pixelate"),
+            ] {
+                mi(ui, app, l, "picture.effects", json!({"effect": e}));
+            }
+        });
         menu_button(ui, app, "icons", Some("Icon Color"), "Recolor a one-color picture, such as an icon", true, "picture.iconColor", |ui, app| {
             let theme = app.session.doc.settings.theme_colors.clone();
             crate::colors::menu(ui, app, &theme, Target::cmd("picture.iconColor"));
@@ -2570,6 +2623,7 @@ fn picture_format(app: &mut WordApp, ui: &mut Ui) {
             }
         });
         stack(ui, |ui| {
+            small(ui, app, "picture", Some("Remove Background"), "Remove Background", "picture.removeBackground", json!({}), false);
             small(ui, app, "picture", Some("Change"), "Change Picture", "ui.changePicture", json!({}), false);
             small(ui, app, "picture", Some("Reset"), "Reset Picture", "picture.reset", json!({}), false);
         });
@@ -2594,11 +2648,11 @@ fn picture_format(app: &mut WordApp, ui: &mut Ui) {
     });
     alt_text_group(ui, app);
     group(ui, "Arrange", None, app, |ui, app| {
-        big(ui, app, "position", "Position", "arrange.position", json!({}), false);
+        position_menu(ui, app);
         wrap_menu(ui, app);
         stack(ui, |ui| {
             rotate_menu(ui, app, Some("Rotate"));
-            small(ui, app, "align", Some("Align"), "Align", "arrange.align", json!({}), false);
+            align_menu(ui, app, Some("Align"));
             group_menu(ui, app, Some("Group"));
         });
     });

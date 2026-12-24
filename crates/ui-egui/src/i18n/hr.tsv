@@ -2763,3 +2763,43 @@ preview	Title	Naslov
 	Finish the text you are composing, then check your work again.	Dovršite unos teksta, a zatim ponovno provjerite svoj rad.
 	AutoSave couldn't write the document: {error}	Automatsko spremanje nije moglo zapisati dokument: {error}
 	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	Ova je datoteka promijenjena u drugom prozoru pa je automatsko spremanje zaustavljeno. Spremite (Ctrl+S) da biste je prebrisali.
+	Top Left	Gore lijevo
+	Top Center	Gore u sredini
+	Top Right	Gore desno
+	Middle Left	Sredina lijevo
+	Middle Center	U sredini
+	Middle Right	Sredina desno
+	Bottom Left	Dolje lijevo
+	Bottom Center	Dolje u sredini
+	Bottom Right	Dolje desno
+	Align Top	Poravnaj po vrhu
+	Align Middle	Poravnaj po sredini
+	Align Bottom	Poravnaj po dnu
+	Define New Bullet…	Definiraj novu grafičku oznaku…
+	Define New Number Format…	Definiraj novi oblik broja…
+	Set Numbering Value…	Postavi vrijednost numeriranja…
+	Continue Numbering	Nastavi numeriranje
+	Start new list	Započni novi popis
+	Continue from previous list	Nastavi prethodni popis
+	Set value to:	Postavi vrijednost na:
+	Number style:	Stil broja:
+	Convert Table to Text	Pretvori tablicu u tekst
+	Separate text with	Razdvoji tekst pomoću
+	Check for Issues	Provjeri probleme
+	Inspect Document…	Pregledaj dokument…
+	Document properties	Svojstva dokumenta
+	Found	Pronađeno
+	Nothing found	Ništa nije pronađeno
+	Remove All	Ukloni sve
+	Lock Tracking	Zaključaj praćenje
+	Blur	Zamućenje
+	Invert	Invertiraj
+	Posterize	Posteriziraj
+	Pixelate	Pikseliziraj
+	Frames and effects	Okviri i efekti
+	Simple Frame	Jednostavan okvir
+	Thick Frame	Debeli okvir
+	Rounded	Zaobljeno
+	Soft Edge	Meki rub
+	Picture border	Obrub slike
+	Thin	Tanko

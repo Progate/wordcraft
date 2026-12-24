@@ -2719,3 +2719,37 @@ preview	Title	Titel
 	Import…	Importera…
 # #3013: Insert Table of Figures
 	Include label and number	Ta med etikett och nummer
+	Top Left	Överst till vänster
+	Top Center	Överst i mitten
+	Top Right	Överst till höger
+	Middle Left	Mitten till vänster
+	Middle Center	I mitten
+	Middle Right	Mitten till höger
+	Bottom Left	Nederst till vänster
+	Bottom Center	Nederst i mitten
+	Bottom Right	Nederst till höger
+	Align Top	Justera överkant
+	Align Middle	Centrera lodrätt
+	Align Bottom	Justera nederkant
+	Define New Bullet…	Definiera ny punkt…
+	Define New Number Format…	Definiera nytt nummerformat…
+	Set Numbering Value…	Ange numreringsvärde…
+	Continue Numbering	Fortsätt numrering
+	Start new list	Starta ny lista
+	Continue from previous list	Fortsätt från föregående lista
+	Set value to:	Ange värdet till:
+	Number style:	Nummerstil:
+	Convert Table to Text	Konvertera tabell till text
+	Separate text with	Avgränsa text med
+	Check for Issues	Sök efter problem
+	Inspect Document…	Granska dokument…
+	Document properties	Dokumentegenskaper
+	Found	Hittades
+	Nothing found	Inget hittades
+	Remove All	Ta bort alla
+	Lock Tracking	Lås spårning
+	Blur	Oskärpa
+	Sharpen	Skärpa
+	Invert	Invertera
+	Posterize	Posterisera
+	Pixelate	Pixla

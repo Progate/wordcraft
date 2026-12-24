@@ -1408,21 +1408,26 @@ fn accessibility(s: &mut Session, _: &Value) -> CmdResult {
     Ok(json!({"ok": issues.is_empty(), "issues": issues}))
 }
 
+/// What Inspect Document finds in `doc` (the `found` part of `file.inspect`). It changes nothing.
+pub fn inspection(doc: &wordcraft_doc::Document) -> Value {
+    let hidden = hidden_text(doc);
+    json!({
+        "comments": doc.comments.len(),
+        "revisions": doc.para_paths(StoryRef::Body).iter().filter(|p| doc.para(StoryRef::Body, p).is_some_and(|x| x.runs.iter().any(|r| r.props.ins.is_some() || r.props.del.is_some()))).count(),
+        "properties": !doc.core.creator.is_empty() || !doc.core.last_modified_by.is_empty(),
+        "hiddenText": !hidden.is_empty(),
+        "hiddenCount": hidden.len(),
+        "hidden": hidden.iter().take(MAX_HIDDEN_LISTED).map(|h| h.report(doc)).collect::<Vec<_>>(),
+        "truncated": hidden.len() > MAX_HIDDEN_LISTED,
+        "unsupported": unsupported_hidden(doc),
+        "headers": doc.parts.values().filter(|p| matches!(p.kind, wordcraft_doc::PartKind::Header | wordcraft_doc::PartKind::Footer)).count(),
+    })
+}
+
 fn inspect_doc(s: &mut Session, v: &Value) -> CmdResult {
     let remove: Vec<String> =
         v.get("remove").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
-    let hidden = hidden_text(&s.doc);
-    let report = json!({
-        "comments": s.doc.comments.len(),
-        "revisions": s.doc.para_paths(StoryRef::Body).iter().filter(|p| s.doc.para(StoryRef::Body, p).is_some_and(|x| x.runs.iter().any(|r| r.props.ins.is_some() || r.props.del.is_some()))).count(),
-        "properties": !s.doc.core.creator.is_empty() || !s.doc.core.last_modified_by.is_empty(),
-        "hiddenText": !hidden.is_empty(),
-        "hiddenCount": hidden.len(),
-        "hidden": hidden.iter().take(MAX_HIDDEN_LISTED).map(|h| h.report(&s.doc)).collect::<Vec<_>>(),
-        "truncated": hidden.len() > MAX_HIDDEN_LISTED,
-        "unsupported": unsupported_hidden(&s.doc),
-        "headers": s.doc.parts.values().filter(|p| matches!(p.kind, wordcraft_doc::PartKind::Header | wordcraft_doc::PartKind::Footer)).count(),
-    });
+    let report = inspection(&s.doc);
     let mut removed_notes = Vec::new();
     for r in &remove {
         match r.as_str() {

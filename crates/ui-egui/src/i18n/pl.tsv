@@ -2773,3 +2773,43 @@ preview	Title	Tytuł
 	Finish the text you are composing, then check your work again.	Zakończ wprowadzanie tekstu, a następnie ponownie sprawdź swoją pracę.
 	AutoSave couldn't write the document: {error}	Autozapis nie mógł zapisać dokumentu: {error}
 	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	Ten plik został zmieniony w innym oknie, więc autozapis został zatrzymany. Zapisz (Ctrl+S), aby go nadpisać.
+	Top Left	U góry po lewej
+	Top Center	U góry na środku
+	Top Right	U góry po prawej
+	Middle Left	Pośrodku po lewej
+	Middle Center	Pośrodku
+	Middle Right	Pośrodku po prawej
+	Bottom Left	U dołu po lewej
+	Bottom Center	U dołu na środku
+	Bottom Right	U dołu po prawej
+	Align Top	Wyrównaj do góry
+	Align Middle	Wyrównaj do środka w pionie
+	Align Bottom	Wyrównaj do dołu
+	Define New Bullet…	Definiuj nowy punktor…
+	Define New Number Format…	Definiuj nowy format numeracji…
+	Set Numbering Value…	Ustaw wartość numerowania…
+	Continue Numbering	Kontynuuj numerację
+	Start new list	Rozpocznij nową listę
+	Continue from previous list	Kontynuuj poprzednią listę
+	Set value to:	Ustaw wartość:
+	Number style:	Styl numeru:
+	Convert Table to Text	Konwertuj tabelę na tekst
+	Separate text with	Oddziel tekst za pomocą
+	Check for Issues	Sprawdź problemy
+	Inspect Document…	Sprawdź dokument…
+	Document properties	Właściwości dokumentu
+	Found	Znaleziono
+	Nothing found	Nic nie znaleziono
+	Remove All	Usuń wszystko
+	Lock Tracking	Zablokuj śledzenie
+	Blur	Rozmycie
+	Invert	Odwróć kolory
+	Posterize	Posteryzacja
+	Pixelate	Pikselizacja
+	Frames and effects	Ramki i efekty
+	Simple Frame	Prosta ramka
+	Thick Frame	Gruba ramka
+	Rounded	Zaokrąglone
+	Soft Edge	Zmiękczona krawędź
+	Picture border	Obramowanie obrazu
+	Thin	Cienkie

@@ -51,6 +51,7 @@ pub mod dialogs_layout;
 pub mod dialogs_lists;
 pub mod dialogs_notes;
 pub mod dialogs_para;
+pub mod dialogs_quick;
 pub mod dialogs_refs;
 pub mod dialogs_review;
 pub mod dialogs_ribbon;
@@ -2871,6 +2872,12 @@ fn input_dialog(id: &str, params: &Value) -> Option<&'static str> {
         // Split Cells and Convert Text to Table without settings ask for them (#2592).
         "table.split" if params.as_object().is_none_or(|m| m.is_empty()) => Some("splitCells"),
         "table.fromText" if params.as_object().is_none_or(|m| m.is_empty()) => Some("textToTable"),
+        "table.toText" if params.as_object().is_none_or(|m| m.is_empty()) => Some("tableToText"),
+        // Define New Bullet, Define New Number Format and Set Numbering Value ask for theirs.
+        "para.defineBullet" if !has("char") => Some("defineBullet"),
+        "para.defineNumber" if params.as_object().is_none_or(|m| m.is_empty()) => Some("defineNumber"),
+        "para.setNumberingValue" if !has("value") => Some("setNumberingValue"),
+        "file.inspect" if params.as_object().is_none_or(|m| m.is_empty()) => Some("inspectDocument"),
         // Tabs, Borders and Shading, and Page Borders without settings show their dialogs (#320).
         "para.tabs" if params.as_object().is_none_or(|m| m.is_empty()) => Some("tabs"),
         "para.borders" if params.as_object().is_none_or(|m| m.is_empty()) => Some("borders"),

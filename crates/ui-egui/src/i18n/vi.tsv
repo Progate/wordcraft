@@ -2803,3 +2803,43 @@ template	Letter	Thư
 	Finish the text you are composing, then check your work again.	Hãy hoàn tất phần chữ đang nhập rồi kiểm tra lại bài làm.
 	AutoSave couldn't write the document: {error}	Tự động lưu không thể ghi tài liệu: {error}
 	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	Tệp này đã được thay đổi trong một cửa sổ khác nên tính năng tự động lưu đã dừng. Hãy lưu (Ctrl+S) để ghi đè.
+	Continue Numbering	Tiếp tục đánh số
+	Frames and effects	Khung và hiệu ứng
+	Simple Frame	Khung đơn giản
+	Thick Frame	Khung dày
+	Rounded	Bo góc
+	Soft Edge	Cạnh mềm
+	Picture border	Đường viền ảnh
+	Thin	Mảnh
+	Top Left	Trên cùng bên trái
+	Top Center	Trên cùng ở giữa
+	Top Right	Trên cùng bên phải
+	Middle Left	Giữa bên trái
+	Middle Center	Chính giữa
+	Middle Right	Giữa bên phải
+	Bottom Left	Dưới cùng bên trái
+	Bottom Center	Dưới cùng ở giữa
+	Bottom Right	Dưới cùng bên phải
+	Align Top	Căn trên
+	Align Middle	Căn giữa theo chiều dọc
+	Align Bottom	Căn dưới
+	Define New Bullet…	Xác định dấu đầu dòng mới…
+	Define New Number Format…	Xác định định dạng số mới…
+	Set Numbering Value…	Đặt giá trị đánh số…
+	Start new list	Bắt đầu danh sách mới
+	Continue from previous list	Tiếp tục từ danh sách trước
+	Set value to:	Đặt giá trị thành:
+	Number style:	Kiểu số:
+	Convert Table to Text	Chuyển bảng thành văn bản
+	Separate text with	Phân tách văn bản bằng
+	Check for Issues	Kiểm tra sự cố
+	Inspect Document…	Kiểm tra tài liệu…
+	Document properties	Thuộc tính tài liệu
+	Found	Đã tìm thấy
+	Nothing found	Không tìm thấy gì
+	Remove All	Xóa tất cả
+	Lock Tracking	Khóa theo dõi
+	Blur	Làm mờ
+	Invert	Đảo màu
+	Posterize	Tách mức màu
+	Pixelate	Tạo ô điểm ảnh

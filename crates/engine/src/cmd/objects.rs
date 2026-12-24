@@ -304,23 +304,36 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("arrange.bringForward", "Bring Forward", "Layout › Arrange", |s, _| with_float(s, |f| f.wrap = Wrap::InFrontOfText)).when(has_movable),
         CommandSpec::new("arrange.sendBackward", "Send Backward", "Layout › Arrange", |s, _| with_float(s, |f| f.wrap = Wrap::BehindText)).when(has_movable),
         CommandSpec::new("arrange.align", "Align", "Layout › Arrange", |s, v| {
-            let h = p::str(v, "value").unwrap_or("center").to_string();
-            let tw = super::page::sect(s).text_width();
-            let w = selected(s).map(|(_, o)| obj_size(&o).0).unwrap_or(72.0);
+            let value = p::str(v, "value").unwrap_or("center").to_string();
+            let sect = super::page::sect(s);
+            let (tw, th) = (sect.text_width(), sect.text_height());
+            let (w, h) = selected(s).map(|(_, o)| obj_size(&o)).unwrap_or((72.0, 72.0));
             with_float(s, |f| {
                 if f.wrap == Wrap::Inline {
                     f.wrap = Wrap::Square;
                 }
+                let vertical = match value.as_str() {
+                    "top" => Some(0.0),
+                    "middle" => Some((th - h) / 2.0),
+                    "bottom" => Some(th - h),
+                    _ => None,
+                };
+                if let Some(y) = vertical {
+                    f.v_rel = wordcraft_doc::para::Anchor::Margin;
+                    f.v_align = None;
+                    f.y = y;
+                    return;
+                }
                 f.h_rel = wordcraft_doc::para::Anchor::Margin;
                 f.h_align = None;
-                f.x = match h.as_str() {
+                f.x = match value.as_str() {
                     "left" => 0.0,
                     "right" => tw - w,
                     _ => (tw - w) / 2.0,
                 };
             })
         })
-        .params(r#"{"value": "left|center|right"}"#)
+        .params(r#"{"value": "left|center|right|top|middle|bottom"}  (on the page margins)"#)
         .when(has_movable),
         CommandSpec::new("arrange.selectionPane", "Selection Pane", "Layout › Arrange", objects_list).pure(),
         CommandSpec::new("arrange.bounds", "Move or Resize", "Layout › Arrange", bounds)
@@ -416,6 +429,9 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .params(r#"{"dir": "horz|vert|vert270|wordArtVert"}  (horizontal, rotate all text 90°, 270°, stacked; the selected text box or the one the caret is in)"#)
         .when(has_text_box),
+        CommandSpec::new("shape.addText", "Add Text", "Shape Format", add_text)
+            .params(r#"{"text"?: string}  (gives the selected shape its text and puts the caret there; a shape that has text keeps it and just takes the caret)"#)
+            .when(|s| if shape_for_text(s).is_some() { None } else { Some("select a shape first") }),
         CommandSpec::new("shape.alignText", "Align Text", "Shape Format › Text", |s, v| {
             let anchor = match p::str(v, "anchor").unwrap_or("t") {
                 "t" | "top" => VAlign::Top,
@@ -445,6 +461,45 @@ pub fn specs() -> Vec<CommandSpec> {
             _ => Some("select a text box linked to another first"),
         }),
     ]
+}
+
+/// The selected shape, when it can hold text: not a line, a connector or ink.
+pub fn shape_for_text(s: &Session) -> Option<(Pos, Option<u32>)> {
+    match selected(s) {
+        Some((pos, InlineObject::Shape { kind, story, freeform: None, .. })) if !kind.is_open() => Some((pos, story)),
+        _ => None,
+    }
+}
+
+/// Add Text: the selected shape gets a story of its own, centred both ways as in Word, and the
+/// caret goes into it.
+fn add_text(s: &mut Session, v: &Value) -> CmdResult {
+    let (pos, story) = shape_for_text(s).ok_or_else(|| CmdError::Disabled("select a shape first".into()))?;
+    let id = match story {
+        Some(id) => id,
+        None => {
+            let mut para = wordcraft_doc::Paragraph::with_text(p::str(v, "text").unwrap_or(""), Default::default());
+            para.props.align = Some(wordcraft_doc::props::Align::Center);
+            let id = s.doc.try_add_part(wordcraft_doc::PartKind::TextBox, vec![wordcraft_doc::para_block(para)])?;
+            let shape = edit_obj(s, &pos, |o| {
+                if let InlineObject::Shape { story, .. } = o {
+                    *story = Some(id);
+                }
+            })?;
+            let dark = |c: Rgb| u32::from(c.0) * 299 + u32::from(c.1) * 587 + u32::from(c.2) * 114 < 140_000;
+            if let Some(part) = s.doc.parts.get_mut(&id) {
+                part.body.anchor = VAlign::Center;
+                // Black text can't be read on a dark shape.
+                part.body.auto_color = match shape {
+                    InlineObject::Shape { fill: Some(fill), .. } if dark(fill) => Some(Rgb::WHITE),
+                    _ => None,
+                };
+            }
+            id
+        }
+    };
+    s.sel = Selection::caret(s.doc.end_of(StoryRef::Part(id)));
+    Ok(json!({"story": id}))
 }
 
 const NO_TEXT_BOX: &str = "select a text box first";
@@ -1656,6 +1711,30 @@ mod tests {
         image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut b), image::ImageFormat::Png).unwrap();
         b
     }
+    /// Add Text gives a drawn shape centred text that can be read on its fill, once, and the
+    /// text is still the shape's after saving. A line has no inside to type in.
+    #[test]
+    fn add_text_puts_the_caret_in_the_shape() {
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("insert.shape", &json!({"kind": "ellipse", "fill": "1E5B46"})).unwrap();
+        s.run("shape.addText", &json!({"text": "Mar"})).unwrap();
+        s.run("text.insert", &json!({"text": "ket"})).unwrap();
+        s.run("select.objects", &json!({"index": 0})).unwrap();
+        s.run("shape.addText", &json!({"text": "ignored"})).unwrap();
+        s.run("text.insert", &json!({"text": "!"})).unwrap();
+        let back = wordcraft_docx::read(&wordcraft_docx::write(&s.doc).unwrap()).unwrap();
+        for doc in [&s.doc, &back] {
+            let (id, part) = doc.parts.iter().find(|(_, p)| p.kind == wordcraft_doc::PartKind::TextBox).unwrap();
+            assert_eq!(doc.plain_text(StoryRef::Part(*id)).trim(), "Market!");
+            assert_eq!(part.body.anchor, VAlign::Center);
+        }
+        assert_eq!(s.doc.parts.values().filter_map(|p| p.body.auto_color).collect::<Vec<_>>(), [Rgb::WHITE]);
+
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("insert.shape", &json!({"kind": "line"})).unwrap();
+        assert!(s.run("shape.addText", &json!({})).is_err());
+    }
+
     /// The laid-out area of the only picture or shape (not a text box).
     fn object_area(s: &mut Session) -> wordcraft_layout::hit::ObjectHit {
         s.layout().find_object(0, |o| o.text_box.is_none()).unwrap()
@@ -1839,6 +1918,11 @@ mod tests {
         s.run("edit.undo", &json!({})).unwrap();
         assert_eq!(side(&s), WrapText::BothSides);
         s.run("arrange.position", &json!({"preset": "topRight"})).unwrap();
+        // Align down the page keeps the place across it.
+        let at = |s: &Session| selected(s).unwrap().1.frame().map(|(_, _, f)| (f.x, f.y)).unwrap();
+        let (x, _) = at(&s);
+        s.run("arrange.align", &json!({"value": "bottom"})).unwrap();
+        assert_eq!(at(&s), (x, crate::cmd::page::sect(&s).text_height() - 50.0));
         let l = s.run("arrange.selectionPane", &json!({})).unwrap();
         assert_eq!(l.as_array().unwrap().len(), 1);
         let _ = s.layout();

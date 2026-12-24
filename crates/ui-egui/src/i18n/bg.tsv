@@ -2693,3 +2693,37 @@
 	Import…	Импортиране…
 # #3013: Insert Table of Figures
 	Include label and number	Включване на етикета и номера
+	Top Left	Горе вляво
+	Top Center	Горе в центъра
+	Top Right	Горе вдясно
+	Middle Left	В средата вляво
+	Middle Center	В центъра
+	Middle Right	В средата вдясно
+	Bottom Left	Долу вляво
+	Bottom Center	Долу в центъра
+	Bottom Right	Долу вдясно
+	Align Top	Подравняване отгоре
+	Align Middle	Подравняване в средата
+	Align Bottom	Подравняване отдолу
+	Define New Bullet…	Дефиниране на нов водещ символ…
+	Define New Number Format…	Дефиниране на нов числов формат…
+	Set Numbering Value…	Задаване на номер…
+	Continue Numbering	Продължаване на номерирането
+	Start new list	Започване на нов списък
+	Continue from previous list	Продължаване от предишния списък
+	Set value to:	Задаване на стойност:
+	Number style:	Стил на номера:
+	Convert Table to Text	Преобразуване на таблица в текст
+	Separate text with	Разделител на текста
+	Check for Issues	Проверка за проблеми
+	Inspect Document…	Проверка на документа…
+	Document properties	Свойства на документа
+	Found	Намерено
+	Nothing found	Нищо не е намерено
+	Remove All	Премахване на всички
+	Lock Tracking	Заключване на проследяването
+	Blur	Размиване
+	Sharpen	Изостряне
+	Invert	Инвертиране
+	Posterize	Постеризация
+	Pixelate	Пикселизация

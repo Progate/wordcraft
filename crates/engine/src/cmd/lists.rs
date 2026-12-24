@@ -359,6 +359,47 @@ mod tests {
             .collect()
     }
 
+    /// Types each text in its own paragraph.
+    fn typed(texts: &[&str]) -> Session {
+        let mut s = Session::new(Document::new());
+        for (i, t) in texts.iter().enumerate() {
+            if i > 0 {
+                s.run("text.newParagraph", &json!({})).unwrap();
+            }
+            s.run("text.insert", &json!({"text": t})).unwrap();
+        }
+        s
+    }
+
+    /// "1." and "A." share the text "%1.": choosing one on the other's list switches the style, and
+    /// only choosing the same style again takes the list off.
+    #[test]
+    fn another_number_style_replaces_the_list_instead_of_removing_it() {
+        let mut s = typed(&["One"]);
+        s.run("para.numbering", &json!({"kind": "numbered"})).unwrap();
+        s.run("para.numbering", &json!({"kind": "upperLetter"})).unwrap();
+        assert_eq!(labels(&mut s), ["A."]);
+        s.run("para.numbering", &json!({"kind": "upperLetter"})).unwrap();
+        assert!(labels(&mut s).is_empty());
+    }
+
+    #[test]
+    fn continue_numbering_counts_on_from_the_list_before() {
+        let mut s = typed(&["One", "Two", "Text", "Three", "Four"]);
+        s.run("select.all", &json!({})).unwrap();
+        s.run("para.numbering", &json!({"kind": "numbered"})).unwrap();
+        s.run("select.text", &json!({"text": "Text"})).unwrap();
+        s.run("para.numbering", &json!({"off": true})).unwrap();
+        s.run("select.text", &json!({"text": "Three"})).unwrap();
+        s.run("para.restartNumbering", &json!({})).unwrap();
+        assert_eq!(labels(&mut s), ["1.", "2.", "1.", "2."]);
+        s.run("para.continueNumbering", &json!({})).unwrap();
+        assert_eq!(labels(&mut s), ["1.", "2.", "3.", "4."]);
+        // The first list has none before it.
+        s.run("select.text", &json!({"text": "One"})).unwrap();
+        assert!(s.run("para.continueNumbering", &json!({})).is_err());
+    }
+
     /// #328: a custom three-level list numbers paragraphs 1. / 1.1. / a) and survives a save to
     /// .docx and back with every level setting.
     #[test]
