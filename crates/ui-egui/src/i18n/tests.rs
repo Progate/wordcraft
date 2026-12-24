@@ -1645,7 +1645,8 @@ fn interface_code_names_the_app_only_through_app_name() {
     }
     let mut found = Vec::new();
     for path in files {
-        let code = std::fs::read_to_string(&path).unwrap();
+        // Windows の checkout は改行が CRLF になり、下の split がテストのモジュールを見つけられないので、LF に揃える
+        let code = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
         // ファイルの終わりのテストのモジュールから先は数えない
         let code = code.split("#[cfg(test)]\nmod tests").next().unwrap_or(&code);
         for (n, line) in code.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
