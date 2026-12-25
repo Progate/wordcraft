@@ -438,6 +438,66 @@ mod tests {
         assert_eq!(labels(&mut s), ["1.", "●"]);
     }
 
+    /// A list whose second level is a bullet can't take a numbered second level: the one before it does.
+    #[test]
+    fn continue_numbering_passes_over_a_list_that_would_make_a_number_a_bullet() {
+        let mut s = typed(&["A", "B", "Text", "C", "D", "Text two", "E", "F"]);
+        let numbered = json!({"format": "decimal", "text": "%1."});
+        for (first, second, sub) in [("A", "B", "lowerLetter"), ("C", "D", "bullet"), ("E", "F", "lowerLetter")] {
+            s.run("select.text", &json!({"text": first})).unwrap();
+            let text = if sub == "bullet" { "○" } else { "%2." };
+            let r = s.run("list.define", &json!({"levels": [numbered, {"format": sub, "text": text}]})).unwrap();
+            s.run("select.text", &json!({"text": second})).unwrap();
+            let num = r["num"].as_u64().unwrap() as u32;
+            super::super::para::fmt(&mut s, &|p| p.numbering = Some(super::NumRef { num, level: 1 })).unwrap();
+        }
+        assert_eq!(labels(&mut s), ["1.", "a.", "1.", "○", "1.", "a."]);
+        s.run("select.text", &json!({"text": "E"})).unwrap();
+        s.run("para.continueNumbering", &json!({})).unwrap();
+        assert_eq!(labels(&mut s), ["1.", "a.", "1.", "○", "2.", "a."]);
+    }
+
+    /// Headings numbered by their style take the numbering commands, and only from the caret on.
+    #[test]
+    fn numbering_commands_work_on_headings_numbered_by_their_style() {
+        let mut s = typed(&["One", "Text", "Two", "More", "Three"]);
+        for t in ["One", "Two", "Three"] {
+            s.run("select.text", &json!({"text": t})).unwrap();
+            s.run("para.heading1", &json!({})).unwrap();
+        }
+        s.run("list.multilevelPreset", &json!({"preset": "headings"})).unwrap();
+        let before = labels(&mut s);
+        assert_eq!(before.len(), 3);
+        s.run("select.text", &json!({"text": "Two"})).unwrap();
+        s.run("para.setNumberingValue", &json!({"value": 5})).unwrap();
+        let set = labels(&mut s);
+        assert_eq!(set[0], before[0]);
+        assert_eq!([&set[1], &set[2]], [&before[1].replace('2', "5"), &before[2].replace('3', "6")]);
+        s.run("para.continueNumbering", &json!({})).unwrap();
+        assert_eq!(labels(&mut s), before);
+        s.run("para.restartNumbering", &json!({})).unwrap();
+        assert_eq!(labels(&mut s), [&before[0], &before[0], &before[1]].map(String::as_str));
+    }
+
+    /// The bullet goes to the level the item is at, and the other items keep theirs.
+    #[test]
+    fn a_new_bullet_shows_on_a_lower_level_item() {
+        let mut s = typed(&["One", "Two", "Three"]);
+        s.run("select.all", &json!({})).unwrap();
+        s.run("para.bullets", &json!({})).unwrap();
+        s.run("select.text", &json!({"text": "Two"})).unwrap();
+        s.run("para.listLevel", &json!({"level": 1})).unwrap();
+        assert_eq!(labels(&mut s), ["•", "○", "•"]);
+        for _ in 0..2 {
+            s.run("para.defineBullet", &json!({"char": "★"})).unwrap();
+            assert_eq!(labels(&mut s), ["•", "★", "•"]);
+        }
+        let n = s.doc.body[1].as_para().and_then(|p| p.props.numbering).unwrap();
+        assert_eq!(n.level, 1);
+        assert_eq!(s.doc.numbering.level(n.num, 1).unwrap().indent, 72.0);
+        assert_eq!(s.doc.numbering.nums.len(), 2);
+    }
+
     #[test]
     fn a_list_can_start_at_zero() {
         let mut s = typed(&["One", "Two", "Three"]);

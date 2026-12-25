@@ -653,11 +653,10 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("para.setNumberingValue", "Set Numbering Value", "Home › Paragraph › Numbering", |s, v| {
             let value = p::u64(v, "value").unwrap_or(1).clamp(0, 100_000) as u32;
             let f = s.sel.focus.clone();
-            let n = s
+            let (n, from_style) = s
                 .doc
                 .para_at(&f)
-                .and_then(|x| x.props.numbering)
-                .filter(|n| n.num != 0)
+                .and_then(|x| Some((super::para::numbering_of(s, &x.props)?, x.props.numbering.is_none())))
                 .ok_or_else(|| CmdError::Failed("not in a numbered list".into()))?;
             let new = s.doc.numbering.restart(n.num).ok_or_else(|| CmdError::Failed("bad list".into()))?;
             if let Some(num) = s.doc.numbering.nums.iter_mut().find(|x| x.id == new) {
@@ -665,19 +664,20 @@ pub fn specs() -> Vec<CommandSpec> {
             }
             let paths: Vec<_> = s.doc.para_paths(f.story).into_iter().filter(|q| *q >= f.path).collect();
             for path in paths {
-                let para = s.doc.para_mut(f.story, &path)?;
-                match para.props.numbering {
-                    Some(x) if x.num == n.num => para.props.numbering = Some(NumRef { num: new, level: x.level }),
+                let item = s.doc.para(f.story, &path).and_then(|para| super::para::numbering_of(s, &para.props));
+                match item {
+                    Some(x) if x.num == n.num => super::para::set_num(s, f.story, &path, NumRef { num: new, level: x.level })?,
+                    // Headings numbered by their style have text between them.
+                    _ if from_style => {}
                     _ => break,
                 }
-                para.touch();
             }
             sel_result(s)
         })
         .params(r#"{"value": n}"#)
         .when(super::para::numbered_off),
         CommandSpec::new("para.defineBullet", "Define New Bullet", "Home › Paragraph › Bullets", |s, v| {
-            s.run("para.bullets", &json!({"kind": p::str(v, "char").unwrap_or("★"), "toggle": false}))
+            super::para::define_bullet(s, v)
         })
         .params(r#"{"char": string}"#),
         CommandSpec::new("para.defineNumber", "Define New Number Format", "Home › Paragraph › Numbering", |s, v| {

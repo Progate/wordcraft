@@ -566,6 +566,54 @@ fn apply_style(s: &mut Session, v: &Value) -> CmdResult {
     sel_result(s)
 }
 
+/// Define New Bullet: the character is the bullet of the levels the selected items are at. A list
+/// that already has it there is used again; otherwise a new one keeps the other levels as they are.
+pub(crate) fn define_bullet(s: &mut Session, v: &Value) -> CmdResult {
+    let kind = p::str(v, "char").unwrap_or("★");
+    let a = s.sel.ordered().0;
+    let current: Vec<NumRef> =
+        super::selected_paths(s).iter().filter_map(|q| s.doc.para(a.story, q)?.props.numbering.filter(|n| n.num != 0)).collect();
+    let bullet = match ListKind::parse(kind) {
+        Some(k @ ListKind::BulletChar(_)) if current.iter().any(|n| n.level > 0) => wordcraft_doc::numbering::levels_for(k).into_iter().next(),
+        _ => None,
+    };
+    let Some(bullet) = bullet else {
+        return s.run("para.bullets", &json!({"kind": kind, "toggle": false}));
+    };
+    let is_bullet = |l: &wordcraft_doc::numbering::Level| l.format == wordcraft_doc::section::NumFormat::Bullet;
+    let mut levels = current
+        .iter()
+        .find(|n| s.doc.numbering.level(n.num, n.level).is_some_and(is_bullet))
+        .and_then(|n| super::lists::levels_of(s, n.num))
+        .unwrap_or_else(|| wordcraft_doc::numbering::levels_for(ListKind::Bullet));
+    for l in current.iter().filter_map(|n| Some((n, levels.get(usize::from(n.level))?.clone()))).collect::<Vec<_>>() {
+        if let Some(slot) = levels.get_mut(usize::from(l.0.level)) {
+            *slot = wordcraft_doc::numbering::Level { indent: l.1.indent, hanging: l.1.hanging, ..bullet.clone() };
+        }
+    }
+    let same = s.doc.numbering.nums.iter().map(|x| x.id).find(|&id| super::lists::levels_of(s, id).as_ref() == Some(&levels));
+    let num = match same {
+        Some(n) => n,
+        None => s.doc.numbering.try_add_levels(None, levels)?,
+    };
+    put_in_list(s, num)
+}
+
+/// Puts the selected paragraphs in list `num`, each at the level it has, with the list's indents.
+fn put_in_list(s: &mut Session, num: u32) -> CmdResult {
+    fmt(s, &|p| {
+        let level = p.numbering.filter(|n| n.num != 0).map(|n| n.level).unwrap_or(0);
+        p.numbering = Some(NumRef { num, level });
+        p.indent_left = None;
+        p.indent_first = None;
+        p.indent_left_chars = None;
+        p.indent_first_chars = None;
+        if p.style.is_none() || p.style.as_deref() == Some("Normal") {
+            p.style = Some("ListParagraph".into());
+        }
+    })
+}
+
 fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
     let kind = p::str(v, "kind").and_then(ListKind::parse).unwrap_or(default);
     let off = p::bool(v, "off").unwrap_or(false);
@@ -614,42 +662,40 @@ fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
             _ => s.doc.numbering.try_add_list(kind)?,
         },
     };
-    fmt(s, &|p| {
-        let level = p.numbering.filter(|n| n.num != 0).map(|n| n.level).unwrap_or(0);
-        p.numbering = Some(NumRef { num, level });
-        p.indent_left = None;
-        p.indent_first = None;
-        p.indent_left_chars = None;
-        p.indent_first_chars = None;
-        if p.style.is_none() || p.style.as_deref() == Some("Normal") {
-            p.style = Some("ListParagraph".into());
-        }
-    })
+    put_in_list(s, num)
 }
 
 fn restart_numbering(s: &mut Session, _: &Value) -> CmdResult {
     let f = s.sel.focus.clone();
-    let Some(n) = s.doc.para_at(&f).and_then(|p| p.props.numbering).filter(|n| n.num != 0) else {
-        return Err(CmdError::Failed("not in a numbered list".into()));
+    let Some((n, from_style)) = s.doc.para_at(&f).and_then(|p| Some((numbering_of(s, &p.props)?, p.props.numbering.is_none()))) else {
+        return Err(CmdError::Failed(NOT_NUMBERED.into()));
     };
     let new = s.doc.numbering.restart(n.num).ok_or_else(|| CmdError::Failed("bad list".into()))?;
     // This paragraph and the following ones of the same list use the new instance.
     let paths: Vec<_> = s.doc.para_paths(f.story).into_iter().filter(|p| *p >= f.path).collect();
     for path in paths {
-        let para = s.doc.para_mut(f.story, &path)?;
-        match para.props.numbering {
-            Some(x) if x.num == n.num => {
-                para.props.numbering = Some(NumRef { num: new, level: x.level });
-                para.touch();
-            }
-            _ => {
-                if para.props.numbering.is_none() && !para.is_empty() {
-                    break;
-                }
-            }
+        let Some(para) = s.doc.para(f.story, &path) else { continue };
+        match numbering_of(s, &para.props) {
+            Some(x) if x.num == n.num => set_num(s, f.story, &path, NumRef { num: new, level: x.level })?,
+            // Text ends a typed list; headings numbered by their style have text between them.
+            None if !from_style && para.props.numbering.is_none() && !para.is_empty() => break,
+            _ => {}
         }
     }
     sel_result(s)
+}
+
+/// The list item a paragraph is, by its own numbering or by its style's. Its own "no list" wins.
+pub(crate) fn numbering_of(s: &Session, props: &ParaProps) -> Option<NumRef> {
+    props.numbering.or_else(|| s.doc.styles.resolve_para(props).numbering).filter(|n| n.num != 0)
+}
+
+/// Puts one paragraph in list `n`, leaving its style alone.
+pub(crate) fn set_num(s: &mut Session, story: StoryRef, path: &wordcraft_doc::Path, n: NumRef) -> Result<(), CmdError> {
+    let para = s.doc.para_mut(story, path)?;
+    para.props.numbering = Some(n);
+    para.touch();
+    Ok(())
 }
 
 /// Why the numbering commands are off away from a numbered list.
@@ -662,7 +708,7 @@ fn is_numbered(s: &Session, n: &NumRef) -> bool {
 
 /// The numbered list the caret's paragraph is in (`None` in a bulleted one or outside a list).
 pub fn numbered_at_caret(s: &Session) -> Option<NumRef> {
-    s.doc.para_at(&s.sel.focus)?.props.numbering.filter(|n| is_numbered(s, n))
+    numbering_of(s, &s.doc.para_at(&s.sel.focus)?.props).filter(|n| is_numbered(s, n))
 }
 
 /// Off unless the caret is in a numbered list.
@@ -671,28 +717,41 @@ pub(crate) fn numbered_off(s: &Session) -> Option<&'static str> {
 }
 
 /// Continue Numbering: the caret's list counts on from the numbered list before it in the story,
-/// with that list's number format. Bullets in between are passed over.
+/// with that list's number format. Bullets in between are passed over, and so is a list that would
+/// turn one of the moved numbers into a bullet.
 fn continue_numbering(s: &mut Session, _: &Value) -> CmdResult {
     let f = s.sel.focus.clone();
     let Some(n) = numbered_at_caret(s) else {
         return Err(CmdError::Failed(NOT_NUMBERED.into()));
     };
-    let paths = s.doc.para_paths(f.story);
-    let previous = paths
-        .iter()
-        .rev()
-        .filter(|q| **q < f.path)
-        .filter_map(|q| Some((q.clone(), s.doc.para(f.story, q)?.props.numbering?)))
-        .find(|(_, x)| x.num != n.num && is_numbered(s, x));
-    let Some((after, previous)) = previous else {
+    let items: Vec<_> = s
+        .doc
+        .para_paths(f.story)
+        .into_iter()
+        .filter_map(|q| {
+            let x = numbering_of(s, &s.doc.para(f.story, &q)?.props)?;
+            Some((q, x))
+        })
+        .collect();
+    // The same list may also have items before the one it continues: those keep their numbers, so
+    // the list's own items are gathered backwards until a list they all fit is met.
+    let mut levels: Vec<u8> = items.iter().filter(|(q, x)| *q >= f.path && x.num == n.num && is_numbered(s, x)).map(|(_, x)| x.level).collect();
+    let mut previous = None;
+    for (q, x) in items.iter().rev().filter(|(q, _)| *q < f.path) {
+        if x.num == n.num {
+            if is_numbered(s, x) {
+                levels.push(x.level);
+            }
+        } else if is_numbered(s, x) && levels.iter().all(|&level| is_numbered(s, &NumRef { num: x.num, level })) {
+            previous = Some((q, x.num));
+            break;
+        }
+    }
+    let Some((after, num)) = previous else {
         return Err(CmdError::Failed("no numbered list before this one".into()));
     };
-    // The same list may also have items before the one it continues: those keep their numbers.
-    for path in paths.into_iter().filter(|q| *q > after) {
-        let Some(x) = s.doc.para(f.story, &path).and_then(|p| p.props.numbering).filter(|x| x.num == n.num) else { continue };
-        let para = s.doc.para_mut(f.story, &path)?;
-        para.props.numbering = Some(NumRef { num: previous.num, level: x.level });
-        para.touch();
+    for (q, x) in items.iter().filter(|(q, x)| q > after && x.num == n.num) {
+        set_num(s, f.story, q, NumRef { num, level: x.level })?;
     }
     sel_result(s)
 }
