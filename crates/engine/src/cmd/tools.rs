@@ -677,7 +677,7 @@ pub fn specs() -> Vec<CommandSpec> {
         .params(r#"{"value": n}"#)
         .when(super::para::numbered_off),
         CommandSpec::new("para.defineBullet", "Define New Bullet", "Home › Paragraph › Bullets", |s, v| {
-            s.run("para.bullets", &json!({"kind": p::str(v, "char").unwrap_or("★"), "toggle": false}))
+            super::para::define_bullet(s, v)
         })
         .params(r#"{"char": string}"#),
         CommandSpec::new("para.defineNumber", "Define New Number Format", "Home › Paragraph › Numbering", |s, v| {
