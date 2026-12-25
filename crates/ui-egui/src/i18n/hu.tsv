@@ -2700,3 +2700,38 @@
 	Import…	Importálás…
 # #3013: Insert Table of Figures
 	Include label and number	Címkével és számmal
+	Top Left	Bal felső
+	Top Center	Felül középen
+	Top Right	Jobb felső
+	Middle Left	Balra középen
+	Middle Center	Középen
+	Middle Right	Jobbra középen
+	Bottom Left	Bal alsó
+	Bottom Center	Alul középen
+	Bottom Right	Jobb alsó
+	Align Top	Igazítás felülre
+	Align Middle	Igazítás középre függőlegesen
+	Align Bottom	Igazítás alulra
+	Define New Bullet…	Új listajel megadása…
+	Define New Number Format…	Új számformátum megadása…
+	Set Numbering Value…	Számozás értékének beállítása…
+	Continue Numbering	Számozás folytatása
+	Start new list	Új lista kezdése
+	Continue from previous list	Előző lista folytatása
+	Set value to:	Érték:
+	Number style:	Szám stílusa:
+	Convert Table to Text	Táblázat szöveggé alakítása
+	Separate text with	Szöveg elválasztása
+	Check for Issues	Hibák keresése
+	Inspect Document…	Dokumentum vizsgálata…
+	Document properties	Dokumentum tulajdonságai
+	Found	Található
+	Nothing found	Nincs találat
+	Some content couldn't be checked	Egyes tartalmakat nem sikerült ellenőrizni
+	Remove All	Összes eltávolítása
+	Lock Tracking	Változáskövetés zárolása
+	Blur	Elmosás
+	Sharpen	Élesítés
+	Invert	Invertálás
+	Posterize	Poszterizálás
+	Pixelate	Pixelesítés

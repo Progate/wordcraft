@@ -2702,3 +2702,38 @@ preview	Title	Пример
 	Import…	Импорт…
 # #3013: Insert Table of Figures
 	Include label and number	Включить подпись и номер
+	Top Left	Сверху слева
+	Top Center	Сверху по центру
+	Top Right	Сверху справа
+	Middle Left	Посередине слева
+	Middle Center	В центре
+	Middle Right	Посередине справа
+	Bottom Left	Снизу слева
+	Bottom Center	Снизу по центру
+	Bottom Right	Снизу справа
+	Align Top	Выровнять по верхнему краю
+	Align Middle	Выровнять посередине
+	Align Bottom	Выровнять по нижнему краю
+	Define New Bullet…	Определить новый маркер…
+	Define New Number Format…	Определить новый формат номера…
+	Set Numbering Value…	Задать начальное значение…
+	Continue Numbering	Продолжить нумерацию
+	Start new list	Начать новый список
+	Continue from previous list	Продолжить предыдущий список
+	Set value to:	Начальное значение:
+	Number style:	Стиль номера:
+	Convert Table to Text	Преобразовать таблицу в текст
+	Separate text with	Разделитель
+	Check for Issues	Поиск проблем
+	Inspect Document…	Инспектор документов…
+	Document properties	Свойства документа
+	Found	Найдено
+	Nothing found	Ничего не найдено
+	Some content couldn't be checked	Не удалось проверить часть содержимого
+	Remove All	Удалить все
+	Lock Tracking	Блокировка отслеживания
+	Blur	Размытие
+	Sharpen	Повысить резкость
+	Invert	Инвертировать
+	Posterize	Постеризация
+	Pixelate	Пикселизация

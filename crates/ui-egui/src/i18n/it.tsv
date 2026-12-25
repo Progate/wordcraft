@@ -2713,3 +2713,38 @@ preview	Title	Esempio
 	Import…	Importa…
 # #3013: Insert Table of Figures
 	Include label and number	Includi etichetta e numero
+	Top Left	In alto a sinistra
+	Top Center	In alto al centro
+	Top Right	In alto a destra
+	Middle Left	Al centro a sinistra
+	Middle Center	Al centro
+	Middle Right	Al centro a destra
+	Bottom Left	In basso a sinistra
+	Bottom Center	In basso al centro
+	Bottom Right	In basso a destra
+	Align Top	Allinea in alto
+	Align Middle	Allinea al centro verticalmente
+	Align Bottom	Allinea in basso
+	Define New Bullet…	Definisci nuovo punto elenco…
+	Define New Number Format…	Definisci nuovo formato numero…
+	Set Numbering Value…	Imposta valore di numerazione…
+	Continue Numbering	Continua numerazione
+	Start new list	Inizia nuovo elenco
+	Continue from previous list	Continua dall'elenco precedente
+	Set value to:	Imposta valore:
+	Number style:	Stile numero:
+	Convert Table to Text	Converti tabella in testo
+	Separate text with	Separa testo con
+	Check for Issues	Verifica problemi
+	Inspect Document…	Controlla documento…
+	Document properties	Proprietà del documento
+	Found	Trovato
+	Nothing found	Nessun elemento trovato
+	Some content couldn't be checked	Impossibile controllare parte del contenuto
+	Remove All	Rimuovi tutto
+	Lock Tracking	Blocca revisioni
+	Blur	Sfocatura
+	Sharpen	Aumenta nitidezza
+	Invert	Inverti
+	Posterize	Posterizza
+	Pixelate	Effetto pixel

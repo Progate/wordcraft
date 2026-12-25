@@ -3,7 +3,8 @@
 //! Language), Envelopes and Labels (Mailings › Create), Formula (Table Layout › Data, #1201)
 //! Sort (Table Layout › Data, #1200), Split Cells (Table Layout › Merge), Convert Text to Table
 //! (Insert › Table, #2592), Size (Picture Format › Size, #2573) and Format Page Numbers (Insert ›
-//! Header & Footer › Page Number ▸ Format Page Numbers…, #1113). Each ends by running a
+//! Header & Footer › Page Number ▸ Format Page Numbers…, #1113), and the small ones of
+//! [`crate::dialogs_quick`]. Each ends by running a
 //! command (`layout.lineNumbers`, `layout.hyphenation`, `layout.manualHyphenation` with
 //! `caret.set` and `text.optionalHyphen`, `review.language`, `mailings.envelopes`,
 //! `mailings.labels`, `table.formula`, `table.sort`, `table.split`, `table.fromText`,
@@ -37,6 +38,12 @@ pub enum LayoutDialog {
     TextToTable(TextToTableForm),
     Size(SizeForm),
     PageNumbers(PageNumbersForm),
+    DefineBullet(crate::dialogs_quick::DefineBulletForm),
+    DefineNumber(crate::dialogs_quick::DefineNumberForm),
+    NumberingValue(crate::dialogs_quick::NumberingValueForm),
+    TableToText(crate::dialogs_quick::TableToTextForm),
+    Inspect(crate::dialogs_quick::InspectForm),
+    LockTracking(crate::dialogs_quick::LockTrackingForm),
 }
 
 impl LayoutDialog {
@@ -54,6 +61,12 @@ impl LayoutDialog {
             LayoutDialog::TextToTable(_) => "textToTable",
             LayoutDialog::Size(_) => "pictureSize",
             LayoutDialog::PageNumbers(_) => "pageNumbers",
+            LayoutDialog::DefineBullet(_) => "defineBullet",
+            LayoutDialog::DefineNumber(_) => "defineNumber",
+            LayoutDialog::NumberingValue(_) => "setNumberingValue",
+            LayoutDialog::TableToText(_) => "tableToText",
+            LayoutDialog::Inspect(_) => "inspectDocument",
+            LayoutDialog::LockTracking(_) => "lockTracking",
         }
     }
 
@@ -72,6 +85,12 @@ impl LayoutDialog {
             LayoutDialog::TextToTable(_) => "Convert Text to Table",
             LayoutDialog::Size(_) => "Size",
             LayoutDialog::PageNumbers(_) => "Page Number Format",
+            LayoutDialog::DefineBullet(_) => "Define New Bullet",
+            LayoutDialog::DefineNumber(_) => "Define New Number Format",
+            LayoutDialog::NumberingValue(_) => "Set Numbering Value",
+            LayoutDialog::TableToText(_) => "Convert Table to Text",
+            LayoutDialog::Inspect(_) => "Inspect Document",
+            LayoutDialog::LockTracking(_) => "Lock Tracking",
         }
     }
 }
@@ -91,6 +110,12 @@ pub fn open(name: &str, app: &mut WordApp) -> Option<LayoutDialog> {
         "textToTable" => LayoutDialog::TextToTable(TextToTableForm::read(app)?),
         "pictureSize" => LayoutDialog::Size(SizeForm::read(app)?),
         "pageNumbers" => LayoutDialog::PageNumbers(PageNumbersForm::read(app)),
+        "defineBullet" => LayoutDialog::DefineBullet(crate::dialogs_quick::DefineBulletForm::read(app)?),
+        "defineNumber" => LayoutDialog::DefineNumber(crate::dialogs_quick::DefineNumberForm::read(app)?),
+        "setNumberingValue" => LayoutDialog::NumberingValue(crate::dialogs_quick::NumberingValueForm::read(app)?),
+        "tableToText" => LayoutDialog::TableToText(crate::dialogs_quick::TableToTextForm::read(app)?),
+        "inspectDocument" => LayoutDialog::Inspect(crate::dialogs_quick::InspectForm::read(app)?),
+        "lockTracking" => LayoutDialog::LockTracking(crate::dialogs_quick::LockTrackingForm::read(app)?),
         _ => return None,
     })
 }
@@ -110,11 +135,17 @@ pub fn body(app: &mut WordApp, ui: &mut Ui, d: &mut LayoutDialog) -> bool {
         LayoutDialog::TextToTable(f) => text_to_table_ui(app, ui, f),
         LayoutDialog::Size(f) => size_ui(app, ui, f),
         LayoutDialog::PageNumbers(f) => page_numbers_ui(app, ui, f),
+        LayoutDialog::DefineBullet(f) => crate::dialogs_quick::define_bullet(app, ui, f),
+        LayoutDialog::DefineNumber(f) => crate::dialogs_quick::define_number(app, ui, f),
+        LayoutDialog::NumberingValue(f) => crate::dialogs_quick::numbering_value(app, ui, f),
+        LayoutDialog::TableToText(f) => crate::dialogs_quick::table_to_text(app, ui, f),
+        LayoutDialog::Inspect(f) => crate::dialogs_quick::inspect(app, ui, f),
+        LayoutDialog::LockTracking(f) => crate::dialogs_quick::lock_tracking(app, ui, f),
     }
 }
 
 /// The accent button and Cancel; returns (ok, cancel).
-fn buttons(ui: &mut Ui, ok: &str, ok_enabled: bool) -> (bool, bool) {
+pub(crate) fn buttons(ui: &mut Ui, ok: &str, ok_enabled: bool) -> (bool, bool) {
     let mut r = (false, false);
     ui.add_space(8.0);
     ui.horizontal(|ui| {
@@ -132,13 +163,13 @@ fn buttons(ui: &mut Ui, ok: &str, ok_enabled: bool) -> (bool, bool) {
     r
 }
 
-fn heading(ui: &mut Ui, s: &str) {
+pub(crate) fn heading(ui: &mut Ui, s: &str) {
     ui.add_space(4.0);
     ui.label(egui::RichText::new(tl!(s)).font(semibold(12.5)));
 }
 
 /// Runs a dialog's command; a refusal shows in the status bar and keeps the dialog open.
-fn run(app: &mut WordApp, id: &str, params: Value) -> bool {
+pub(crate) fn run(app: &mut WordApp, id: &str, params: Value) -> bool {
     match app.run(id, params) {
         Ok(_) => true,
         Err(e) => {
@@ -931,7 +962,7 @@ impl SplitCellsForm {
 }
 
 /// An alert line under a dialog's fields, in the error colour.
-fn alert(ui: &mut Ui, text: &Option<String>) {
+pub(crate) fn alert(ui: &mut Ui, text: &Option<String>) {
     if let Some(e) = text {
         ui.colored_label(ui.visuals().error_fg_color, e.as_str());
     }

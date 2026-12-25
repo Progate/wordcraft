@@ -2408,3 +2408,44 @@
 	Finish the text you are composing, then check your work again.	変換中の文字を確定してから、もう一度［できた！］を押してください
 	AutoSave couldn't write the document: {error}	自動保存できませんでした: {error}
 	This file was changed in another window, so AutoSave stopped. Save (Ctrl+S) to overwrite it.	このファイルは別の窓で変更されたので、自動保存を止めました。保存（Ctrl+S）で上書きできます
+	Top Left	左上
+	Top Center	中央上
+	Top Right	右上
+	Middle Left	左中央
+	Middle Center	中央
+	Middle Right	右中央
+	Bottom Left	左下
+	Bottom Center	中央下
+	Bottom Right	右下
+	Align Top	上揃え
+	Align Middle	上下中央揃え
+	Align Bottom	下揃え
+	Define New Bullet…	新しい行頭文字の定義…
+	Define New Number Format…	新しい番号書式の定義…
+	Set Numbering Value…	番号の設定…
+	Continue Numbering	前の番号から継続
+	Start new list	新しくリストを開始する
+	Continue from previous list	前のリストから継続する
+	Set value to:	開始番号:
+	Number style:	番号の種類:
+	Convert Table to Text	表の解除
+	Separate text with	文字列の区切り
+	Check for Issues	問題のチェック
+	Inspect Document…	ドキュメント検査…
+	Document properties	ドキュメントのプロパティ
+	Found	見つかりました
+	Nothing found	見つかりませんでした
+	Some content couldn't be checked	調べられない内容があります
+	Remove All	すべて削除
+	Lock Tracking	変更履歴のロック
+	Blur	ぼかし
+	Invert	色の反転
+	Posterize	ポスタリゼーション
+	Pixelate	モザイク
+	Frames and effects	枠と効果
+	Simple Frame	四角形、枠付き
+	Thick Frame	四角形、太い枠
+	Rounded	角丸四角形、枠なし
+	Soft Edge	四角形、ぼかし
+	Picture border	図の枠線
+	Thin	細線

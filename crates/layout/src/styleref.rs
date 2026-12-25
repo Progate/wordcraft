@@ -185,7 +185,7 @@ impl StyleIndex {
                     if matches!(lv.format, NumFormat::None | NumFormat::Bullet) {
                         continue;
                     }
-                    let v = if *v == 0 { lv.start } else { *v };
+                    let v = v.unwrap_or(lv.start);
                     let fmt = if def.legal && lv.format != NumFormat::DecimalZero { NumFormat::Decimal } else { lv.format };
                     levels.push((fmt.format(v), def.text.contains(&format!("%{}", k + 1))));
                 }

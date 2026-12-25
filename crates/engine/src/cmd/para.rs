@@ -161,6 +161,7 @@ pub fn specs() -> Vec<CommandSpec> {
         })
         .params(r#"{"level": 0-8}"#),
         CommandSpec::new("para.restartNumbering", "Restart at 1", "Home › Paragraph › Numbering", restart_numbering),
+        CommandSpec::new("para.continueNumbering", "Continue Numbering", "Home › Paragraph › Numbering", continue_numbering).when(numbered_off),
         CommandSpec::new("para.moveUp", "Move Paragraph Up", "Home › Paragraph", |s, _| move_paras(s, true))
             .key(if cfg!(target_os = "macos") { "Ctrl+Shift+Up" } else { "Alt+Shift+Up" }),
         CommandSpec::new("para.moveDown", "Move Paragraph Down", "Home › Paragraph", |s, _| move_paras(s, false))
@@ -568,6 +569,8 @@ fn apply_style(s: &mut Session, v: &Value) -> CmdResult {
 fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
     let kind = p::str(v, "kind").and_then(ListKind::parse).unwrap_or(default);
     let off = p::bool(v, "off").unwrap_or(false);
+    // Define New Bullet applies its bullet, also where it is already used.
+    let toggle = p::bool(v, "toggle").unwrap_or(true);
     let a = s.sel.ordered().0;
     // Toggle: if every selected paragraph already has this kind of list, remove it.
     let current: Vec<Option<NumRef>> =
@@ -577,11 +580,12 @@ fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
             let want = wordcraft_doc::numbering::levels_for(kind);
             want.first().is_some_and(|w| {
                 (w.format == wordcraft_doc::section::NumFormat::Bullet) == (l.format == wordcraft_doc::section::NumFormat::Bullet)
-                    && (p::str(v, "kind").is_none() || w.text == l.text)
+                    // "1." and "A." share the text "%1.": the number format tells them apart.
+                    && (p::str(v, "kind").is_none() || (w.text == l.text && w.format == l.format))
             })
         })
     };
-    let remove = off || (!current.is_empty() && current.iter().all(|n| n.as_ref().is_some_and(same_kind)));
+    let remove = off || (toggle && !current.is_empty() && current.iter().all(|n| n.as_ref().is_some_and(same_kind)));
     if remove {
         return fmt(s, &|p| {
             p.numbering = Some(NumRef { num: 0, level: 0 });
@@ -644,6 +648,51 @@ fn restart_numbering(s: &mut Session, _: &Value) -> CmdResult {
                 }
             }
         }
+    }
+    sel_result(s)
+}
+
+/// Why the numbering commands are off away from a numbered list.
+const NOT_NUMBERED: &str = "not in a numbered list";
+
+/// Whether `n` is an item of a numbered list, not of a bulleted one.
+fn is_numbered(s: &Session, n: &NumRef) -> bool {
+    n.num != 0 && s.doc.numbering.level(n.num, n.level).is_some_and(|l| l.format != wordcraft_doc::section::NumFormat::Bullet)
+}
+
+/// The numbered list the caret's paragraph is in (`None` in a bulleted one or outside a list).
+pub fn numbered_at_caret(s: &Session) -> Option<NumRef> {
+    s.doc.para_at(&s.sel.focus)?.props.numbering.filter(|n| is_numbered(s, n))
+}
+
+/// Off unless the caret is in a numbered list.
+pub(crate) fn numbered_off(s: &Session) -> Option<&'static str> {
+    if numbered_at_caret(s).is_some() { None } else { Some(NOT_NUMBERED) }
+}
+
+/// Continue Numbering: the caret's list counts on from the numbered list before it in the story,
+/// with that list's number format. Bullets in between are passed over.
+fn continue_numbering(s: &mut Session, _: &Value) -> CmdResult {
+    let f = s.sel.focus.clone();
+    let Some(n) = numbered_at_caret(s) else {
+        return Err(CmdError::Failed(NOT_NUMBERED.into()));
+    };
+    let paths = s.doc.para_paths(f.story);
+    let previous = paths
+        .iter()
+        .rev()
+        .filter(|q| **q < f.path)
+        .filter_map(|q| Some((q.clone(), s.doc.para(f.story, q)?.props.numbering?)))
+        .find(|(_, x)| x.num != n.num && is_numbered(s, x));
+    let Some((after, previous)) = previous else {
+        return Err(CmdError::Failed("no numbered list before this one".into()));
+    };
+    // The same list may also have items before the one it continues: those keep their numbers.
+    for path in paths.into_iter().filter(|q| *q > after) {
+        let Some(x) = s.doc.para(f.story, &path).and_then(|p| p.props.numbering).filter(|x| x.num == n.num) else { continue };
+        let para = s.doc.para_mut(f.story, &path)?;
+        para.props.numbering = Some(NumRef { num: previous.num, level: x.level });
+        para.touch();
     }
     sel_result(s)
 }

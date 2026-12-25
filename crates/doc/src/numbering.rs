@@ -286,17 +286,19 @@ impl Numbering {
 /// Running list counters while walking a document in order.
 #[derive(Default, Debug, Clone)]
 pub struct Counters {
-    /// Per abstract list: current value per level.
-    state: HashMap<u32, [u32; 9]>,
+    /// Per abstract list: the current value of each level, `None` until it is counted.
+    state: HashMap<u32, [Option<u32>; 9]>,
+    /// Per abstract list: where a level's count begins when a list overrides its start.
+    starts: HashMap<u32, [Option<u32>; 9]>,
     /// Which nums have started (to apply start overrides once).
     seen: HashMap<u32, bool>,
 }
 
 impl Counters {
-    /// The current value of each level of `num`'s list (0 for a level not counted yet).
-    pub fn values(&self, numbering: &Numbering, num: u32) -> Option<[u32; 9]> {
+    /// The current value of each level of `num`'s list (`None` for a level not counted yet).
+    pub fn values(&self, numbering: &Numbering, num: u32) -> Option<[Option<u32>; 9]> {
         let abs = numbering.abstract_of(num)?;
-        Some(self.state.get(&abs.id).copied().unwrap_or([0; 9]))
+        Some(self.state.get(&abs.id).copied().unwrap_or([None; 9]))
     }
 
     /// Advance the counter for `num`/`level` and return the label (`"1."`, `"a)"`, `"•"`).
@@ -311,27 +313,31 @@ impl Counters {
         if def.format == NumFormat::None {
             return None;
         }
-        let st = self.state.entry(abs.id).or_insert([0; 9]);
+        let st = self.state.entry(abs.id).or_insert([None; 9]);
+        let starts = self.starts.entry(abs.id).or_insert([None; 9]);
         if let std::collections::hash_map::Entry::Vacant(e) = self.seen.entry(num) {
             e.insert(true);
             for (l, start) in &n.start_overrides {
-                if let Some(s) = st.get_mut(*l as usize) {
-                    *s = start.saturating_sub(1);
+                if let (Some(v), Some(s)) = (st.get_mut(*l as usize), starts.get_mut(*l as usize)) {
+                    (*v, *s) = (None, Some(*start));
                 }
             }
         }
-        if let Some(v) = st.get_mut(lv) {
-            *v = if *v == 0 { def.start.max(if def.start == 0 { 0 } else { 1 }) } else { v.saturating_add(1) };
-            if *v == 0 {
-                *v = def.start;
-            }
+        if let (Some(v), Some(s)) = (st.get_mut(lv), starts.get_mut(lv)) {
+            *v = Some(match *v {
+                Some(n) => n.saturating_add(1),
+                None => s.take().unwrap_or(def.start),
+            });
         }
         // Deeper levels restart, unless they never restart or only restart after a level above
         // this one (Word's lvlRestart).
         for (d, deeper) in st.iter_mut().enumerate().skip(lv + 1) {
             let restarts = level_def(d).is_none_or(|l| l.restart && l.restart_after.is_none_or(|k| lv < k as usize));
             if restarts {
-                *deeper = 0;
+                *deeper = None;
+                if let Some(s) = starts.get_mut(d) {
+                    *s = None;
+                }
             }
         }
         let vals = *st;
@@ -346,8 +352,8 @@ impl Counters {
             {
                 chars.next();
                 let k = (d as usize).saturating_sub(1).min(8);
-                let val = vals.get(k).copied().unwrap_or(0);
-                let val = if val == 0 { level_def(k).map(|l| l.start).unwrap_or(1) } else { val };
+                let val = vals.get(k).copied().flatten().or(starts.get(k).copied().flatten());
+                let val = val.unwrap_or_else(|| level_def(k).map_or(1, |l| l.start));
                 // Legal numbering (w:isLgl) shows every level in Arabic digits, whatever its own
                 // format (二 of a Chinese outline becomes 2 in "2.1").
                 let fmt = match level_def(k).map(|l| l.format).unwrap_or(NumFormat::Decimal) {

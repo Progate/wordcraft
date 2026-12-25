@@ -94,6 +94,14 @@ pub fn specs() -> Vec<CommandSpec> {
         }),
         CommandSpec::new("insert.removeFooter", "Remove Footer", "Insert › Header & Footer › Footer", |s, _| {
             s.doc.last_section.footers = Default::default();
+            for path in s.doc.para_paths(StoryRef::Body) {
+                if s.doc.para(StoryRef::Body, &path).is_some_and(|p| p.section.is_some())
+                    && let Ok(p) = s.doc.para_mut(StoryRef::Body, &path)
+                    && let Some(sec) = p.section.as_mut()
+                {
+                    sec.footers = Default::default();
+                }
+            }
             sel_result(s)
         }),
         CommandSpec::new("insert.dateTime", "Date & Time", "Insert › Text", date_time).params(r#"{"format"?: "M/d/yyyy", "update"?: bool}"#),
@@ -723,7 +731,7 @@ pub(crate) fn saved_copy(s: &Session) -> Option<wordcraft_doc::Document> {
 
 /// Takes headers/footers `ids` out of the document and every section that refers to them;
 /// whether anything was taken away.
-fn strip_headers(doc: &mut wordcraft_doc::Document, ids: &[u32]) -> bool {
+pub(crate) fn strip_headers(doc: &mut wordcraft_doc::Document, ids: &[u32]) -> bool {
     if ids.is_empty() {
         return false;
     }

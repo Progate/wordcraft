@@ -2701,3 +2701,38 @@ preview	Title	Örnek
 	Import…	İçe aktar…
 # #3013: Insert Table of Figures
 	Include label and number	Etiketi ve numarayı ekle
+	Top Left	Sol üst
+	Top Center	Üst orta
+	Top Right	Sağ üst
+	Middle Left	Sol orta
+	Middle Center	Tam orta
+	Middle Right	Sağ orta
+	Bottom Left	Sol alt
+	Bottom Center	Alt orta
+	Bottom Right	Sağ alt
+	Align Top	Üste Hizala
+	Align Middle	Ortaya Hizala
+	Align Bottom	Alta Hizala
+	Define New Bullet…	Yeni Madde İşareti Tanımla…
+	Define New Number Format…	Yeni Sayı Biçimi Tanımla…
+	Set Numbering Value…	Numaralandırma Değerini Ayarla…
+	Continue Numbering	Numaralandırmaya Devam Et
+	Start new list	Yeni liste başlat
+	Continue from previous list	Önceki listeden devam et
+	Set value to:	Değeri ayarla:
+	Number style:	Sayı stili:
+	Convert Table to Text	Tabloyu Metne Dönüştür
+	Separate text with	Metin ayırıcısı
+	Check for Issues	Sorunları Denetle
+	Inspect Document…	Belgeyi Denetle…
+	Document properties	Belge özellikleri
+	Found	Bulundu
+	Nothing found	Bir şey bulunamadı
+	Some content couldn't be checked	Bazı içerikler denetlenemedi
+	Remove All	Tümünü Kaldır
+	Lock Tracking	İzlemeyi Kilitle
+	Blur	Bulanıklaştır
+	Sharpen	Keskinleştir
+	Invert	Ters Çevir
+	Posterize	Posterleştir
+	Pixelate	Pikselleştir

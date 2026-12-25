@@ -314,6 +314,25 @@ pub fn resolve_containers(blocks: &mut Blocks, accept: bool, depth: usize) {
     }
 }
 
+/// How many tables, rows and cells have changed formatting [`resolve_containers`] would resolve.
+pub fn container_changes(blocks: &Blocks, depth: usize) -> usize {
+    if depth > MAX_DEPTH {
+        return 0;
+    }
+    let mut n = 0;
+    for b in blocks {
+        let Block::Table(t) = &**b else { continue };
+        n += usize::from(t.props.fmt_change.is_some());
+        for r in &t.rows {
+            n += usize::from(r.props.fmt_change.is_some());
+            for c in &r.cells {
+                n += usize::from(c.props.fmt_change.is_some()) + container_changes(&c.blocks, depth + 1);
+            }
+        }
+    }
+    n
+}
+
 /// Accept or reject a table's own change (not its rows' or cells').
 pub fn resolve_table(t: &mut Table, accept: bool) {
     if let Some(ch) = t.props.fmt_change.take().filter(|_| !accept) {
