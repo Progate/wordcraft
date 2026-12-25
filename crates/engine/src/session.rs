@@ -381,6 +381,8 @@ pub struct Session {
     pub goal_x: Option<f32>,
     /// Page the caret was last on (headers/footers repeat on many pages).
     pub page_hint: usize,
+    /// Where the caret was in the body when it went into another story (a header or footer).
+    pub(crate) body_caret: Option<Pos>,
     pub registry: Arc<Registry>,
     /// Author name for comments and tracked changes.
     pub author: String,
@@ -654,6 +656,7 @@ impl Session {
             find: FindState::default(),
             goal_x: None,
             page_hint: 0,
+            body_caret: None,
             registry: Arc::new(crate::cmd::registry()),
             author: format!("{} User", wordcraft_doc::app_name()),
             initials: String::new(),
@@ -1187,6 +1190,7 @@ impl Session {
             find: _,
             goal_x: _,
             page_hint: _,
+            body_caret: _,
             registry: _,
             author: _,
             initials: _,
@@ -1426,6 +1430,9 @@ impl Session {
                 // Extra selected objects last until something else is edited or selected.
                 if !matches!(id, "select.addObject" | "arrange.ungroup") && (spec.mutates || self.sel != sel_before) {
                     self.also_selected.clear();
+                }
+                if sel_before.focus.story == StoryRef::Body && self.sel.focus.story != StoryRef::Body {
+                    self.body_caret = Some(sel_before.focus.clone());
                 }
                 self.note_typing(id, before_doc.as_ref().map(|b| &b.0), &sel_before);
             }

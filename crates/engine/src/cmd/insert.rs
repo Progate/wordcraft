@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
                 // Its own undo step; a protected document keeps it, and the caret still leaves.
                 let _ = s.run("insert.removeEmptyHeaders", &json!({}));
             }
-            s.sel = Selection::caret(s.doc.start_of(StoryRef::Body));
+            back_to_body(s);
             sel_result(s)
         })
         .pure(),
@@ -80,32 +80,10 @@ pub fn specs() -> Vec<CommandSpec> {
             }
             sel_result(s)
         }),
-        CommandSpec::new("insert.removeHeader", "Remove Header", "Insert › Header & Footer › Header", |s, _| {
-            s.doc.last_section.headers = Default::default();
-            for path in s.doc.para_paths(StoryRef::Body) {
-                if s.doc.para(StoryRef::Body, &path).is_some_and(|p| p.section.is_some())
-                    && let Ok(p) = s.doc.para_mut(StoryRef::Body, &path)
-                    && let Some(sec) = p.section.as_mut()
-                {
-                    sec.headers = Default::default();
-                }
-            }
-            leave_removed(s, PartKind::Header);
-            sel_result(s)
-        }),
-        CommandSpec::new("insert.removeFooter", "Remove Footer", "Insert › Header & Footer › Footer", |s, _| {
-            s.doc.last_section.footers = Default::default();
-            for path in s.doc.para_paths(StoryRef::Body) {
-                if s.doc.para(StoryRef::Body, &path).is_some_and(|p| p.section.is_some())
-                    && let Ok(p) = s.doc.para_mut(StoryRef::Body, &path)
-                    && let Some(sec) = p.section.as_mut()
-                {
-                    sec.footers = Default::default();
-                }
-            }
-            leave_removed(s, PartKind::Footer);
-            sel_result(s)
-        }),
+        CommandSpec::new("insert.removeHeader", "Remove Header", "Insert › Header & Footer › Header", |s, v| remove_hf(s, v, true))
+            .params(r#"{"all"?: bool (every section's; default: from a header or footer, the one the page shows, else every section's)}"#),
+        CommandSpec::new("insert.removeFooter", "Remove Footer", "Insert › Header & Footer › Footer", |s, v| remove_hf(s, v, false))
+            .params(r#"{"all"?: bool (every section's; default: from a header or footer, the one the page shows, else every section's)}"#),
         CommandSpec::new("insert.dateTime", "Date & Time", "Insert › Text", date_time).params(r#"{"format"?: "M/d/yyyy", "update"?: bool}"#),
         CommandSpec::new("insert.symbol", "Symbol", "Insert › Symbols", symbol).params(r#"{"char": string, "font"?: family (the symbol's own font)}"#),
         CommandSpec::new("insert.field", "Field", "Insert › Text › Quick Parts", field).key("Mod+F9").params(r#"{"instr": string, "result"?: string}"#),
@@ -557,8 +535,63 @@ fn bookmark(s: &mut Session, v: &Value) -> CmdResult {
 /// go into text no page shows.
 fn leave_removed(s: &mut Session, kind: PartKind) {
     if super::page::header_footer_at_caret(s).is_some_and(|(_, k)| k == kind) {
-        s.sel = Selection::caret(s.doc.start_of(StoryRef::Body));
+        back_to_body(s);
     }
+}
+
+/// From a header or footer to where the caret was in the body; without such a place, to the body
+/// text of the page being edited.
+fn back_to_body(s: &mut Session) {
+    let was = s.body_caret.take().filter(|at| s.doc.para_at(at).is_some_and(|p| p.text.is_char_boundary(at.off)));
+    let at = was.or_else(|| {
+        let first = s.layout().pages.get(s.page_hint)?.first_block;
+        let path = s.doc.para_paths(StoryRef::Body).into_iter().find(|q| q.0.first().is_some_and(|b| *b as usize >= first))?;
+        Some(Pos::new(StoryRef::Body, path, 0))
+    });
+    s.sel = Selection::caret(at.unwrap_or_else(|| s.doc.start_of(StoryRef::Body)));
+}
+
+/// Remove Header (or Footer). From a header or footer it takes away the one the page being edited
+/// shows, and other sections keep theirs; otherwise every section's go.
+fn remove_hf(s: &mut Session, v: &Value, header: bool) -> CmdResult {
+    use wordcraft_doc::section::{HeaderSet, SectionProps};
+    fn slots(sp: &mut SectionProps, header: bool) -> [&mut Option<u32>; 3] {
+        let HeaderSet { default, first, even } = if header { &mut sp.headers } else { &mut sp.footers };
+        [default, first, even]
+    }
+    let kind = if header { PartKind::Header } else { PartKind::Footer };
+    let one = !p::bool(v, "all").unwrap_or(false) && super::page::header_footer_on_page(s).is_some();
+    let ends: Vec<usize> = s.doc.sections().iter().map(|(end, _)| *end).collect();
+    if one {
+        let Some(id) = shown_hf(s, s.page_hint, header)? else { return sel_result(s) };
+        leave_removed(s, kind);
+        // The slots (first page, even pages, default) an earlier section has: a later section without
+        // its own would show that one instead, so there the text goes and the empty header stays.
+        let mut earlier = [false; 3];
+        let mut blank = false;
+        for end in ends {
+            for (slot, had) in slots(s.doc.section_mut(end), header).into_iter().zip(&mut earlier) {
+                if *slot == Some(id) {
+                    if *had {
+                        blank = true;
+                    } else {
+                        *slot = None;
+                    }
+                }
+                *had |= slot.is_some();
+            }
+        }
+        if blank {
+            let style = if header { "Header" } else { "Footer" };
+            s.doc.set_story(StoryRef::Part(id), vec![para_block(Paragraph::new().styled(style))])?;
+        }
+    } else {
+        for end in ends {
+            slots(s.doc.section_mut(end), header).into_iter().for_each(|slot| *slot = None);
+        }
+        leave_removed(s, kind);
+    }
+    sel_result(s)
 }
 
 /// The header (or footer) of the caret's section in the slot the caret's page uses (first page,
@@ -1071,6 +1104,45 @@ mod tests {
         s.run("layout.differentFirstPage", &json!({"value": true})).unwrap();
         assert_eq!(s.doc.sections().iter().map(|(_, x)| x.title_page).collect::<Vec<_>>(), [false, true]);
         assert_eq!(s.page_hint, 1);
+    }
+
+    /// Remove Header from a section's own header leaves the other section's, and shows none, not the
+    /// other one's, in its place.
+    #[test]
+    fn removing_a_header_leaves_the_other_sections() {
+        for (page, want) in [(0, ["", "Own"]), (1, ["Top", ""])] {
+            let (mut s, _) = two_sections();
+            let own = s.doc.add_part(PartKind::Header, vec![para_block(Paragraph::with_text("Own", CharProps::default()))]);
+            s.doc.last_section.headers.default = Some(own);
+            s.touch();
+            s.run("insert.editHeader", &json!({"page": page})).unwrap();
+            s.run("insert.removeHeader", &json!({})).unwrap();
+            assert_eq!(s.sel.focus.story, StoryRef::Body);
+            let shown =
+                s.layout().pages.iter().map(|p| p.header_story.map_or(String::new(), |id| s.doc.plain_text(StoryRef::Part(id)))).collect::<Vec<_>>();
+            assert_eq!(shown, want, "page {page}");
+            s.run("insert.removeHeader", &json!({"all": true})).unwrap();
+            assert!(s.layout().pages.iter().all(|p| p.header_story.is_none()));
+        }
+    }
+
+    /// Closing a header goes back to where the caret was in the body, else to the page's text.
+    #[test]
+    fn closing_a_header_goes_back_to_the_text() {
+        let (mut s, _) = two_sections();
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        s.run("select.text", &json!({"text": "Two"})).unwrap();
+        s.run("caret.docEnd", &json!({})).unwrap();
+        let was = s.sel.focus.clone();
+        s.run("insert.editFooter", &json!({})).unwrap();
+        s.run("text.insert", &json!({"text": "Foot"})).unwrap();
+        s.run("insert.editHeader", &json!({})).unwrap();
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        assert_eq!(s.sel, Selection::caret(was));
+        s.run("insert.editHeader", &json!({})).unwrap();
+        s.body_caret = None;
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        assert_eq!(s.doc.para_at(&s.sel.focus).map(|p| p.text.to_string()), Some("Two".into()), "page 2's text");
     }
 
     #[test]

@@ -1492,8 +1492,8 @@ fn inspect_doc(s: &mut Session, v: &Value) -> CmdResult {
             "hidden" => removed_notes = remove_hidden(&mut s.doc)?,
             "headers" => {
                 // The commands refuse in a protected document; what they leave unused goes after them.
-                s.run("insert.removeHeader", &json!({}))?;
-                s.run("insert.removeFooter", &json!({}))?;
+                s.run("insert.removeHeader", &json!({"all": true}))?;
+                s.run("insert.removeFooter", &json!({"all": true}))?;
                 let ids = header_parts(&s.doc);
                 super::insert::strip_headers(&mut s.doc, &ids);
             }
