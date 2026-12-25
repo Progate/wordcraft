@@ -48,6 +48,7 @@
 	All Caps	Majuscules
 	All caps	Majuscules
 	All Markup	Toutes les marques
+	All done. We made {n} replacements.	Terminé. Remplacements effectués : {n}.
 	Allow hanging punctuation	Autoriser la ponctuation suspendue
 	Allow Latin text to wrap in the middle of a word	Autoriser la coupure du texte latin au milieu d’un mot
 	Alt Text	Texte de remplacement
@@ -98,6 +99,7 @@
 	Link level to style:	Lier le niveau au style :
 	List Definition	Définition de liste
 	Mirror indents	Retraits en miroir
+	Multiple	Multiple
 	No document is open. Create a document or open one first.	Aucun document n’est ouvert. Créez ou ouvrez d’abord un document.
 	Nothing	Rien
 	Number alignment:	Alignement des numéros :
@@ -2026,6 +2028,7 @@
 	Reset\nGraphic	Rétablir le\ngraphique
 	All Levels	Tous les niveaux
 	Close Outline\nView	Fermer le\nmode Plan
+	Close Header\nand Footer	Fermer l’en-tête et\nle pied de page
 	Use wildcards	Utiliser les caractères génériques
 	Special	Spécial
 	Match prefix	Respecter le préfixe

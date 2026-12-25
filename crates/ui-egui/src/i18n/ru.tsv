@@ -45,6 +45,7 @@
 	All Caps	Все прописные
 	All caps	Все прописные
 	All Markup	Все исправления
+	All done. We made {n} replacements.	Готово. Выполнено замен: {n}.
 	Alt Text	Замещающий текст
 	Annotation Reference	Знак примечания
 	Annotation Subject	Тема примечания
@@ -88,6 +89,7 @@
 	Continue from previous section	Продолжить из предыдущего раздела
 	Delete Bookmark	Удалить закладку
 	Hidden bookmarks	Скрытые закладки
+	Multiple	Множитель
 	Page Number Format	Формат номеров страниц
 	Page numbering	Нумерация страниц
 	Sort by:	Сортировать по:
@@ -2322,6 +2324,7 @@ preview	Title	Пример
 	Outlining	Структура
 	Outline Tools	Работа со структурой
 	Close Outline\nView	Закрыть режим\nструктуры
+	Close Header\nand Footer	Закрыть\nколонтитулы
 # Wrap Text context menu (#513).
 	Move with Text	Перемещать вместе с текстом
 	Fix Position on Page	Зафиксировать положение на странице

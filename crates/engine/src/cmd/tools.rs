@@ -616,14 +616,15 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("hf.previous", "Previous Section", "Header & Footer › Navigation", |s, _| hf_nav(s, -1)).pure(),
         CommandSpec::new("hf.position", "Header/Footer Position", "Header & Footer › Position", |s, v| {
             let (h, f) = (p::f32(v, "header"), p::f32(v, "footer"));
-            let block = s.sel.focus.path.0.first().copied().unwrap_or(0) as usize;
-            let sect = s.doc.section_mut(block);
-            if let Some(h) = h {
-                sect.header = h.clamp(0.0, 300.0);
-            }
-            if let Some(f) = f {
-                sect.footer = f.clamp(0.0, 300.0);
-            }
+            super::page::with_sect(s, |x| {
+                if let Some(h) = h {
+                    x.header = h.clamp(0.0, 300.0);
+                }
+                if let Some(f) = f {
+                    x.footer = f.clamp(0.0, 300.0);
+                }
+            })?;
+            let sect = super::page::sect(s);
             Ok(json!({"header": sect.header, "footer": sect.footer}))
         })
         .params(r#"{"header"?: pt, "footer"?: pt}"#),
@@ -652,13 +653,7 @@ pub fn specs() -> Vec<CommandSpec> {
         }),
         CommandSpec::new("para.setNumberingValue", "Set Numbering Value", "Home › Paragraph › Numbering", |s, v| {
             let value = p::u64(v, "value").unwrap_or(1).clamp(0, 100_000) as u32;
-            let f = s.sel.focus.clone();
-            let n = s
-                .doc
-                .para_at(&f)
-                .and_then(|x| x.props.numbering)
-                .filter(|n| n.num != 0)
-                .ok_or_else(|| CmdError::Failed("not in a numbered list".into()))?;
+            let (f, n) = super::para::first_selected_item(s).ok_or_else(|| CmdError::Failed("not in a numbered list".into()))?;
             let new = s.doc.numbering.restart(n.num).ok_or_else(|| CmdError::Failed("bad list".into()))?;
             if let Some(num) = s.doc.numbering.nums.iter_mut().find(|x| x.id == new) {
                 num.start_overrides = vec![(n.level, value)];

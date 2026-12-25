@@ -42,6 +42,7 @@
 	All Caps	Suurtähed
 	All Markup	Kõik märgistused
 	All caps	Suurtähed
+	All done. We made {n} replacements.	Valmis. Asendusi tehti: {n}.
 	Alt Text	Asendustekst
 	Apply Character Style	Rakenda märgistiil
 	Apply Style	Rakenda stiil
@@ -83,6 +84,7 @@
 	Continue from previous section	Jätka eelmisest jaotisest
 	Delete Bookmark	Kustuta järjehoidja
 	Hidden bookmarks	Peidetud järjehoidjad
+	Multiple	Kordne
 	Page Number Format	Leheküljenumbri vorming
 	Page numbering	Lehekülgede nummerdamine
 	Sort by:	Sordi:
@@ -1852,6 +1854,7 @@
 	Outlining	Liigendamine
 	Outline Tools	Liigendustööriistad
 	Close Outline\nView	Sule\nliigendusvaade
+	Close Header\nand Footer	Sulge päis\nja jalus
 	A, B, C, …	A, B, C, …
 	Above the item	Objekti kohal
 	Accessed on	Vaadatud

@@ -558,6 +558,8 @@ pub struct WordApp {
     pub(crate) keytip_rects: Vec<(egui::Rect, String)>,
     /// The Navigation pane's search box takes the keyboard on its next frame (Ctrl+F, #712).
     pub(crate) nav_search_focus: bool,
+    /// The comment just added empty: its field in the Comments pane takes the keyboard next.
+    pub(crate) new_comment_focus: Option<u32>,
     styled: bool,
     /// The CJK face order the installed UI fonts use (Chinese first, or Japanese first).
     fonts_hans: bool,
@@ -629,6 +631,8 @@ pub struct WordApp {
     /// the item being typed in (its keystrokes join one undo step).
     pub smart_art_item: Option<usize>,
     pub(crate) smart_art_typing: Option<usize>,
+    /// The tab to go back to when the header or footer is closed.
+    pub(crate) header_footer_prev_tab: Option<String>,
     /// The tab shown before Outline view brought up the Outlining tab (restored when it closes).
     pub(crate) outline_prev_tab: Option<String>,
     /// Zotero commands in flight (`ui.zotero.*`).
@@ -714,6 +718,7 @@ impl WordApp {
             control_click: false,
             keytip_rects: Vec::new(),
             nav_search_focus: false,
+            new_comment_focus: None,
             styled: false,
             fonts_hans: false,
             fonts_korean: false,
@@ -750,6 +755,7 @@ impl WordApp {
             equation_prev_tab: None,
             smart_art_item: None,
             smart_art_typing: None,
+            header_footer_prev_tab: None,
             outline_prev_tab: None,
             zotero: zotero::ZoteroLink::default(),
             ctx: None,
@@ -945,7 +951,11 @@ impl WordApp {
             return r;
         }
         let applied = applied_font(id, &params);
+        let blank_comment = id == "review.newComment" && params.get("text").and_then(Value::as_str).unwrap_or("").is_empty();
         let r = self.execute_user(id, params);
+        if let (true, Ok(v)) = (blank_comment, &r) {
+            self.new_comment_focus = v.get("id").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
+        }
         // A save error already on the status line is the reason to see; the refusal shows otherwise.
         if let (Some(e), true) = (refused, r.is_ok()) {
             self.status(e);

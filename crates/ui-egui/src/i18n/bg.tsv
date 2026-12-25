@@ -55,6 +55,7 @@
 	All Caps	Всички главни
 	All Markup	Всички маркировки
 	All caps	Всички главни
+	All done. We made {n} replacements.	Готово. Направени замени: {n}.
 	Allow hanging punctuation	Разрешаване на висяща пунктуация
 	Allow Latin text to wrap in the middle of a word	Разрешаване на пренасяне на латински текст в средата на дума
 	Alt Text	Алтернативен текст
@@ -97,6 +98,7 @@
 	Legal style numbering	Номериране в юридически стил
 	Link level to style:	Свързване на нивото със стил:
 	List Definition	Дефиниция на списък
+	Multiple	Множител
 	No document is open. Create a document or open one first.	Няма отворен документ. Първо създайте или отворете документ.
 	Nothing	Нищо
 	Number alignment:	Подравняване на номера:
@@ -2367,6 +2369,7 @@
 	Outlining	Структуриране
 	Outline Tools	Инструменти за структура
 	Close Outline\nView	Затваряне на изгледа\nна структурата
+	Close Header\nand Footer	Затваряне на\nколонтитулите
 	Use wildcards	Използване на заместващи символи
 	Special	Специални
 	Match prefix	Съвпадение на представката

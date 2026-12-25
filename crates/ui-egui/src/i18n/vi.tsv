@@ -55,6 +55,7 @@
 	All Caps	Viết hoa toàn bộ
 	All Markup	Tất cả đánh dấu
 	All caps	Viết hoa toàn bộ
+	All done. We made {n} replacements.	Đã xong. Số lần thay thế: {n}.
 	Allow hanging punctuation	Cho phép dấu câu treo ngoài lề
 	Allow Latin text to wrap in the middle of a word	Cho phép ngắt dòng văn bản Latin ở giữa từ
 	Alt Text	Văn bản thay thế
@@ -96,6 +97,7 @@
 	Legal style numbering	Đánh số kiểu pháp lý
 	Link level to style:	Liên kết cấp độ với kiểu:
 	List Definition	Định nghĩa danh sách
+	Multiple	Bội số
 	Nothing	Không có
 	Number alignment:	Căn lề số:
 	Number format	Định dạng số
@@ -2355,6 +2357,7 @@
 	Outlining	Lập dàn ý
 	Outline Tools	Công cụ dàn ý
 	Close Outline\nView	Đóng chế độ xem\ndàn ý
+	Close Header\nand Footer	Đóng đầu trang\nvà chân trang
 	Use wildcards	Dùng ký tự đại diện
 	Special	Đặc biệt
 	Match prefix	Khớp tiền tố

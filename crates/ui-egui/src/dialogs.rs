@@ -191,9 +191,10 @@ pub enum Dialog {
         first: f32,
         before: f32,
         after: f32,
-        /// Line spacing as a multiple; Exactly and At Least show as 1.0, and OK keeps them
-        /// unless this changes (#467).
+        /// Line spacing in lines or points, as `line_rule` says.
         line: f32,
+        /// Line spacing rule as the model names it: "multiple", "atLeast" or "exactly".
+        line_rule: String,
         keep_next: bool,
         keep_lines: bool,
         page_break: bool,
@@ -1393,7 +1394,7 @@ pub fn table_grid_picker(ui: &mut Ui, app: &mut WordApp) {
     });
     ui.data_mut(|d| d.insert_temp(id, new_hover));
     if let Some((r, c)) = clicked {
-        let _ = app.run("insert.table", json!({"rows": r, "cols": c}));
+        crate::widgets::run_from_ribbon(app, "insert.table", json!({"rows": r, "cols": c}));
         ui.close();
     }
 }
@@ -1928,6 +1929,7 @@ fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
             before,
             after,
             line,
+            line_rule,
             keep_next,
             keep_lines,
             page_break,
@@ -1995,7 +1997,7 @@ fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                         ui.label(tl!("Before:"));
                         para_number(ui, before, ParaNumber::Points, "spaceBefore", mixed);
                         ui.label(tl!("Line spacing:"));
-                        para_number(ui, line, ParaNumber::Lines, "lineSpacing", mixed);
+                        ui.horizontal(|ui| para_line_spacing(ui, line_rule, line, mixed));
                         ui.end_row();
                         ui.label(tl!("After:"));
                         para_number(ui, after, ParaNumber::Points, "spaceAfter", mixed);
@@ -2137,7 +2139,7 @@ fn body(app: &mut WordApp, ui: &mut Ui, d: &mut Dialog) -> bool {
                 if replace_mode {
                     if ui.button(tl!("Replace All")).clicked() {
                         match app.run("edit.replaceAll", opts.clone()) {
-                            Ok(r) => *message = format!("All done. We made {} replacements.", r["replaced"]),
+                            Ok(r) => *message = crate::i18n::fmt(tl!("All done. We made {n} replacements."), &[("n", &r["replaced"].to_string())]),
                             Err(e) => *message = e,
                         }
                     }
@@ -3426,9 +3428,11 @@ fn cell_margins_dialog(ui: &mut Ui, f: &mut CellMarginsForm) {
 
 /// The Paragraph dialog as one paragraph's formatting fills it, on page `tab`.
 fn paragraph_dialog(rp: &wordcraft_doc::resolve::ResolvedPara, tab: u8) -> Dialog {
-    let line = match rp.line_spacing {
-        wordcraft_doc::props::LineSpacing::Multiple(m) => m,
-        _ => 1.0,
+    use wordcraft_doc::props::LineSpacing;
+    let (line_rule, line) = match rp.line_spacing {
+        LineSpacing::Multiple(m) => ("multiple", m),
+        LineSpacing::AtLeast(pt) => ("atLeast", pt),
+        LineSpacing::Exactly(pt) => ("exactly", pt),
     };
     let (vl, vr) = rp.visual_indents();
     let unit = crate::options::unit().pt_per_unit();
@@ -3441,6 +3445,7 @@ fn paragraph_dialog(rp: &wordcraft_doc::resolve::ResolvedPara, tab: u8) -> Dialo
         before: rp.space_before,
         after: rp.space_after,
         line,
+        line_rule: line_rule.to_string(),
         keep_next: rp.keep_next,
         keep_lines: rp.keep_lines,
         page_break: rp.page_break_before,
@@ -3454,9 +3459,26 @@ fn paragraph_dialog(rp: &wordcraft_doc::resolve::ResolvedPara, tab: u8) -> Dialo
 }
 
 /// The Paragraph dialog's fields as `para.set` takes them: `align`, `left` and `right` as seen
-/// on the page (its `onPage`), the rest as paragraph properties, line spacing as a multiple.
+/// on the page (its `onPage`), the rest as paragraph properties.
 fn para_fields(d: &Dialog) -> serde_json::Map<String, Value> {
-    let Dialog::Paragraph { rtl, align, left, right, first, before, after, line, keep_next, keep_lines, page_break, widow, asian, opts, .. } = d
+    let Dialog::Paragraph {
+        rtl,
+        align,
+        left,
+        right,
+        first,
+        before,
+        after,
+        line,
+        line_rule,
+        keep_next,
+        keep_lines,
+        page_break,
+        widow,
+        asian,
+        opts,
+        ..
+    } = d
     else {
         return serde_json::Map::new();
     };
@@ -3465,7 +3487,7 @@ fn para_fields(d: &Dialog) -> serde_json::Map<String, Value> {
     let [mirror, contextual, no_numbers, no_hyphens] = opts;
     let fields = json!({
         "bidi": rtl, "align": align, "left": left * unit, "right": right * unit, "indentFirst": first * unit,
-        "spaceBefore": before, "spaceAfter": after, "lineSpacing": {"rule": "multiple", "value": line},
+        "spaceBefore": before, "spaceAfter": after, "lineSpacing": {"rule": line_rule, "value": line},
         "keepNext": keep_next, "keepLines": keep_lines, "pageBreakBefore": page_break, "widowControl": widow,
         "mirrorIndents": mirror, "contextualSpacing": contextual, "suppressLineNumbers": no_numbers, "suppressHyphens": no_hyphens,
         "kinsoku": kinsoku, "wordWrap": word_wrap, "overflowPunct": overflow, "topLinePunct": top_line, "autoSpaceDE": de, "autoSpaceDN": dn,
@@ -3506,6 +3528,28 @@ fn para_number(ui: &mut Ui, value: &mut f32, kind: ParaNumber, key: &str, mixed:
     if ui.add(field).changed() {
         mixed.remove(key);
     }
+}
+
+/// The Paragraph dialog's line spacing: the rule, and its value in lines or points. While the
+/// selected paragraphs differ in it, both show blank.
+fn para_line_spacing(ui: &mut Ui, rule: &mut String, value: &mut f32, mixed: &mut BTreeSet<String>) {
+    const RULES: [(&str, &str); 3] = [("multiple", "Multiple"), ("atLeast", "At least"), ("exactly", "Exactly")];
+    let blank = mixed.contains("lineSpacing");
+    let shown = if blank { "" } else { RULES.iter().find(|(v, _)| v == rule).map_or("", |(_, l)| tl!(l)) };
+    egui::ComboBox::from_id_salt("para_line_rule").selected_text(shown).show_ui(ui, |ui| {
+        for (v, l) in RULES {
+            if ui.selectable_label(!blank && rule == v, tl!(l)).clicked() {
+                // Lines and points don't convert, so each starts from single spacing or 12 pt, as in Word.
+                if (rule == "multiple") != (v == "multiple") {
+                    *value = if v == "multiple" { 1.0 } else { 12.0 };
+                }
+                *rule = v.to_string();
+                mixed.remove("lineSpacing");
+            }
+        }
+    });
+    let kind = if rule == "multiple" { ParaNumber::Lines } else { ParaNumber::Points };
+    para_number(ui, value, kind, "lineSpacing", mixed);
 }
 
 /// A Paragraph dialog check box for the field `key`. While the selected paragraphs differ in
@@ -4469,15 +4513,44 @@ mod tests {
             let p = props(&app);
             assert_eq!((p.line_spacing, p.keep_next), (Some(rule), Some(true)), "Keep with next, {cmd}");
         }
-        // A changed value still sets a multiple.
+        // A changed value keeps the rule.
         let mut app = app_with("Example");
         let _ = app.run("para.lineSpacing", json!({"exactly": 24}));
         ok_edit(&mut app, |d| {
             if let Dialog::Paragraph { line, .. } = d {
-                *line = 1.5;
+                *line = 18.0;
             }
         });
-        assert_eq!(props(&app).line_spacing, Some(LineSpacing::Multiple(1.5)));
+        assert_eq!(props(&app).line_spacing, Some(LineSpacing::Exactly(18.0)));
+    }
+
+    #[test]
+    fn paragraph_dialog_picks_the_line_spacing_rule() {
+        use egui_kittest::kittest::Queryable;
+        use wordcraft_doc::props::LineSpacing;
+        let mut app = app_with("Example");
+        app.dialog = Dialog::open("paragraph", &mut app);
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            app,
+        );
+        let steps = |h: &mut egui_kittest::Harness<'_, WordApp>| (0..4).for_each(|_| h.step());
+        steps(&mut h);
+        h.get_by_value("Multiple").click();
+        steps(&mut h);
+        h.get_by_label("Exactly").click();
+        steps(&mut h);
+        let Some(Dialog::Paragraph { line, line_rule, .. }) = &mut h.state_mut().dialog else { panic!("no paragraph dialog") };
+        assert_eq!((line_rule.as_str(), *line), ("exactly", 12.0), "points, not the lines it had");
+        *line = 20.0;
+        steps(&mut h);
+        h.get_by_role_and_label(egui::accesskit::Role::Button, "OK").click();
+        steps(&mut h);
+        assert_eq!(props(h.state()).line_spacing, Some(LineSpacing::Exactly(20.0)));
     }
 
     #[test]

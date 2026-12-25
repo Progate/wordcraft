@@ -3106,7 +3106,9 @@ fn context_menu(app: &mut WordApp, ui: &mut Ui) {
         let sc = crate::widgets::shortcut_text(app, id);
         let on = crate::widgets::enabled(app, id);
         if ui.add_enabled(on, egui::Button::new(tl!(label)).shortcut_text(sc)).clicked() {
-            let _ = app.run(id, params);
+            // The menu took the keyboard: hand it back, or the page declares no text cursor and an
+            // input method has nowhere to compose until the next click.
+            crate::widgets::run_from_ribbon(app, id, params);
             ui.close();
         }
     };
@@ -3123,7 +3125,7 @@ fn context_menu(app: &mut WordApp, ui: &mut Ui) {
         }
         for sgt in sugg {
             if ui.button(egui::RichText::new(&sgt).strong()).clicked() {
-                let _ = app.run("review.applySuggestion", json!({"text": sgt}));
+                crate::widgets::run_from_ribbon(app, "review.applySuggestion", json!({"text": sgt}));
                 ui.close();
             }
         }
@@ -3146,7 +3148,7 @@ fn context_menu(app: &mut WordApp, ui: &mut Ui) {
                     let trimmed = app.session.doc.para_at(&a).and_then(|p| p.text.get(a.off..b.off)).map(|t| t.trim_end().len()).unwrap_or(0);
                     let end = wordcraft_doc::Pos { off: a.off + trimmed, ..b };
                     app.session.sel = wordcraft_engine::Selection { anchor: a, focus: end };
-                    let _ = app.run("text.insert", json!({"text": w, "raw": true}));
+                    crate::widgets::run_from_ribbon(app, "text.insert", json!({"text": w, "raw": true}));
                     ui.close();
                 }
             }
@@ -4781,6 +4783,129 @@ mod tests {
             }
             let text = h.state().session.doc.plain_text(StoryRef::Body);
             assert_eq!(text.matches(&name).count(), 2, "round {round}: the new heading is listed: {text}");
+        }
+    }
+
+    #[test]
+    fn a_context_menu_command_hands_the_keyboard_back_to_the_page() {
+        use egui_kittest::kittest::{NodeT, Queryable};
+        let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
+        a.run("text.insert", json!({"text": "Hello"})).unwrap();
+        a.run("select.all", json!({})).unwrap();
+        a.canvas.want_focus = true;
+        let ime = std::rc::Rc::new(std::cell::Cell::new(false));
+        let seen = ime.clone();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            move |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+                seen.set(ctx.output(|o| o.ime.is_some()));
+            },
+            a,
+        );
+        for _ in 0..6 {
+            h.step();
+        }
+        assert!(ime.get(), "the page starts with a text cursor for input methods");
+        h.state_mut().canvas.context_menu_from_keys = true;
+        for _ in 0..3 {
+            h.step();
+        }
+        assert!(h.state().canvas.context_menu_open);
+        h.get_all_by_role(egui::accesskit::Role::Button)
+            .find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Cut")) && n.rect().min.y > 200.0)
+            .expect("the menu's Cut")
+            .click();
+        for _ in 0..4 {
+            h.step();
+        }
+        assert!(!h.state().canvas.context_menu_open);
+        assert!(h.state().canvas.focused && ime.get(), "typing goes on in the page, through an input method too");
+    }
+
+    /// The Insert Table grid closes its menu on a click; the page gets the keyboard back, so the
+    /// first cell takes text at once, from an input method too.
+    #[test]
+    fn a_table_picked_in_the_grid_takes_text_at_once() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
+        a.ui.tab = "Insert".into();
+        a.canvas.want_focus = true;
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        for _ in 0..6 {
+            h.step();
+        }
+        h.get_by_label("Add a Table").click();
+        for _ in 0..4 {
+            h.step();
+        }
+        let title = h.get_by_label("Insert Table").rect();
+        let cell = egui::pos2(title.min.x + 8.0, title.max.y + 14.0);
+        h.hover_at(cell);
+        h.step();
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos: cell, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+            h.step();
+        }
+        for _ in 0..4 {
+            h.step();
+        }
+        assert!(h.state().session.sel.focus.path.cell().is_some(), "the caret is in the new table");
+        assert!(h.state().canvas.focused, "typing goes into the first cell");
+    }
+
+    /// New Comment puts the keyboard in the new comment, so typing writes the comment instead of
+    /// replacing the text it is about.
+    #[test]
+    fn typing_after_new_comment_writes_the_comment() {
+        use egui_kittest::kittest::Queryable;
+        for from_pane in [false, true] {
+            let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
+            a.run("text.insert", json!({"text": "Two tons of litter"})).unwrap();
+            a.run("select.text", json!({"text": "tons"})).unwrap();
+            a.ui.tab = "Review".into();
+            a.canvas.want_focus = true;
+            if from_pane {
+                a.run("view.commentsPane", json!({"value": true})).unwrap();
+            }
+            let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+                |ui, app: &mut WordApp| {
+                    let ctx = ui.ctx().clone();
+                    app.logic(&ctx);
+                    app.ui(ui);
+                },
+                a,
+            );
+            for _ in 0..6 {
+                h.step();
+            }
+            if from_pane {
+                let b = h.query_all_by_label("New Comment").max_by(|a, b| a.rect().min.x.total_cmp(&b.rect().min.x)).expect("the pane's button");
+                b.click();
+            } else {
+                crate::widgets::run_from_ribbon(h.state_mut(), "review.newComment", json!({}));
+            }
+            for _ in 0..4 {
+                h.step();
+            }
+            h.event(egui::Event::Text("Source?".into()));
+            for _ in 0..3 {
+                h.step();
+            }
+            assert!(!h.state().canvas.focused, "the page gave up the keyboard");
+            crate::panes::flush_comment_drafts(h.state_mut()).unwrap();
+            let s = &h.state().session;
+            assert_eq!(s.doc.plain_text(StoryRef::Body), "Two tons of litter", "from the pane: {from_pane}");
+            let part = s.doc.comments.values().next().expect("a comment").part;
+            assert_eq!(s.doc.plain_text(StoryRef::Part(part)), "Source?");
         }
     }
 

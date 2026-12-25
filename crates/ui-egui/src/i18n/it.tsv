@@ -53,6 +53,7 @@
 	All Caps	Tutto maiuscole
 	All Markup	Tutte le revisioni
 	All caps	Tutto maiuscole
+	All done. We made {n} replacements.	Fatto. Sostituzioni eseguite: {n}.
 	Allow hanging punctuation	Consenti punteggiatura sospesa
 	Allow Latin text to wrap in the middle of a word	Consenti di dividere il testo latino a metà parola
 	Alt Text	Testo alternativo
@@ -95,6 +96,7 @@
 	Legal style numbering	Numerazione stile legale
 	Link level to style:	Collega livello allo stile:
 	List Definition	Definizione elenco
+	Multiple	Multipla
 	No document is open. Create a document or open one first.	Nessun documento aperto. Crea o apri prima un documento.
 	Nothing	Niente
 	Number alignment:	Allineamento numero:
@@ -1867,6 +1869,7 @@
 	Outlining	Struttura
 	Outline Tools	Strumenti struttura
 	Close Outline\nView	Chiudi visualizzazione\nStruttura
+	Close Header\nand Footer	Chiudi intestazione\ne piè di pagina
 	A, B, C, …	A, B, C, …
 	Above the item	Sopra l'elemento
 	Accessed on	Consultato il

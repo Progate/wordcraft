@@ -665,9 +665,18 @@ fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
     put_in_list(s, num)
 }
 
+/// The first list item in the selection and its list. With several items selected, their numbers
+/// change from the first one on, whichever end the caret is at.
+pub(crate) fn first_selected_item(s: &Session) -> Option<(Pos, NumRef)> {
+    let story = s.sel.focus.story;
+    super::selected_paths(s).into_iter().find_map(|path| {
+        let n = s.doc.para(story, &path)?.props.numbering.filter(|n| n.num != 0)?;
+        Some((Pos::new(story, path, 0), n))
+    })
+}
+
 fn restart_numbering(s: &mut Session, _: &Value) -> CmdResult {
-    let f = s.sel.focus.clone();
-    let Some(n) = s.doc.para_at(&f).and_then(|p| p.props.numbering).filter(|n| n.num != 0) else {
+    let Some((f, n)) = first_selected_item(s) else {
         return Err(CmdError::Failed("not in a numbered list".into()));
     };
     let new = s.doc.numbering.restart(n.num).ok_or_else(|| CmdError::Failed("bad list".into()))?;

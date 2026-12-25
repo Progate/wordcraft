@@ -100,6 +100,13 @@ pub fn has_chart_selected(s: &wordcraft_engine::Session) -> bool {
     wordcraft_engine::cmd::chart::selected_chart(s).is_some()
 }
 
+/// Whether the caret is in a header or footer (so the Header & Footer tab is shown).
+pub fn editing_header_footer(s: &wordcraft_engine::Session) -> bool {
+    use wordcraft_doc::PartKind;
+    let wordcraft_doc::StoryRef::Part(id) = s.sel.focus.story else { return false };
+    s.doc.parts.get(&id).is_some_and(|p| matches!(p.kind, PartKind::Header | PartKind::Footer))
+}
+
 /// Contextual tabs for the current selection (pure, tested).
 pub fn contextual_tabs(s: &wordcraft_engine::Session) -> Vec<&'static str> {
     let mut tabs = Vec::new();
@@ -118,6 +125,9 @@ pub fn contextual_tabs(s: &wordcraft_engine::Session) -> Vec<&'static str> {
     }
     if has_chart_selected(s) {
         tabs.push("Chart Design");
+    }
+    if editing_header_footer(s) {
+        tabs.push("Header & Footer");
     }
     // Editing an equation.
     if s.math.is_some() {
@@ -260,6 +270,17 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
         }
     } else if let Some(prev) = app.equation_prev_tab.take()
         && app.ui.tab == "Equation"
+    {
+        app.ui.tab = prev;
+    }
+    // Opening a header or footer brings up its tab; closing it goes back.
+    if editing_header_footer(&app.session) {
+        if app.header_footer_prev_tab.is_none() {
+            app.header_footer_prev_tab = Some(app.ui.tab.clone());
+            app.ui.tab = "Header & Footer".into();
+        }
+    } else if let Some(prev) = app.header_footer_prev_tab.take()
+        && app.ui.tab == "Header & Footer"
     {
         app.ui.tab = prev;
     }
@@ -519,6 +540,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) {
                         "Picture Format" => picture_format(app, ui),
                         "Shape Format" => shape_format(app, ui),
                         "SmartArt Design" => smart_art_design(app, ui),
+                        "Header & Footer" => header_footer(app, ui),
                         "Outlining" => outlining(app, ui),
                         "Chart Design" => chart_design(app, ui),
                         _ => home(app, ui),
@@ -1086,7 +1108,7 @@ fn home(app: &mut WordApp, ui: &mut Ui) {
                                 ui.painter().add(egui::Shape::convex_polygon(vec![pts[3], pts[1], pts[2]], Tokens::get(ui.ctx()).text, Stroke::NONE));
                             }
                             if resp.clicked() {
-                                let _ = app.run("para.bullets", json!({"kind": c}));
+                                crate::widgets::run_from_ribbon(app, "para.bullets", json!({"kind": c}));
                                 ui.close();
                             }
                         }
@@ -1293,31 +1315,7 @@ fn insert(app: &mut WordApp, ui: &mut Ui) {
     group(ui, "Comments", None, app, |ui, app| {
         big(ui, app, "newComment", "Comment", "review.newComment", json!({}), false);
     });
-    group(ui, "Header & Footer", None, app, |ui, app| {
-        menu_button(ui, app, "header", Some("Header"), "Header", true, "insert.header", |ui, app| {
-            mi(ui, app, "Blank", "insert.header", json!({"preset": "blank"}));
-            mi(ui, app, "Blank (Three Columns)", "insert.header", json!({"preset": "blankThree"}));
-            mi(ui, app, "Document Title", "insert.header", json!({"preset": "title"}));
-            ui.separator();
-            mi(ui, app, "Edit Header", "insert.editHeader", json!({}));
-            mi(ui, app, "Remove Header", "insert.removeHeader", json!({}));
-        });
-        menu_button(ui, app, "footer", Some("Footer"), "Footer", true, "insert.footer", |ui, app| {
-            mi(ui, app, "Blank", "insert.footer", json!({"preset": "blank"}));
-            mi(ui, app, "Blank (Three Columns)", "insert.footer", json!({"preset": "blankThree"}));
-            mi(ui, app, "Page Number", "insert.footer", json!({"preset": "pageNumber"}));
-            ui.separator();
-            mi(ui, app, "Edit Footer", "insert.editFooter", json!({}));
-            mi(ui, app, "Remove Footer", "insert.removeFooter", json!({}));
-        });
-        menu_button(ui, app, "pageNumber", Some("Page\nNumber"), "Page Number", true, "insert.pageNumber", |ui, app| {
-            mi(ui, app, "Top of Page", "insert.pageNumber", json!({"position": "top", "align": "right"}));
-            mi(ui, app, "Bottom of Page", "insert.pageNumber", json!({"position": "bottom", "align": "center"}));
-            mi(ui, app, "Page X of Y", "insert.pageNumber", json!({"position": "bottom", "format": "x of y"}));
-            mi(ui, app, "Current Position", "insert.pageNumber", json!({"position": "current"}));
-            mi(ui, app, "Format Page Numbers…", "ui.dialog", json!({"name": "pageNumbers"}));
-        });
-    });
+    header_footer_group(ui, app);
     group(ui, "Text", None, app, |ui, app| {
         big(ui, app, "textBox", "Text\nBox", "insert.textBox", json!({}), false);
         stack(ui, |ui| {
@@ -1329,7 +1327,7 @@ fn insert(app: &mut WordApp, ui: &mut Ui) {
                 parts.extend(glossary.filter(|e| seen.insert(e.name.clone())).map(|e| e.name.clone()));
                 for name in parts {
                     if ui.button(&name).clicked() {
-                        let _ = app.run("insert.quickParts", json!({"insert": name}));
+                        crate::widgets::run_from_ribbon(app, "insert.quickParts", json!({"insert": name}));
                         ui.close();
                     }
                 }
@@ -2216,6 +2214,86 @@ fn view(app: &mut WordApp, ui: &mut Ui) {
 
 /// The Outlining tab (Outline view): outline levels, moving, expanding and collapsing, what is
 /// shown, and closing the view.
+/// Header, Footer and Page Number: on Insert, and on the Header & Footer tab.
+fn header_footer_group(ui: &mut Ui, app: &mut WordApp) {
+    group(ui, "Header & Footer", None, app, |ui, app| {
+        menu_button(ui, app, "header", Some("Header"), "Header", true, "insert.header", |ui, app| {
+            mi(ui, app, "Blank", "insert.header", json!({"preset": "blank"}));
+            mi(ui, app, "Blank (Three Columns)", "insert.header", json!({"preset": "blankThree"}));
+            mi(ui, app, "Document Title", "insert.header", json!({"preset": "title"}));
+            ui.separator();
+            mi(ui, app, "Edit Header", "insert.editHeader", json!({}));
+            mi(ui, app, "Remove Header", "insert.removeHeader", json!({}));
+        });
+        menu_button(ui, app, "footer", Some("Footer"), "Footer", true, "insert.footer", |ui, app| {
+            mi(ui, app, "Blank", "insert.footer", json!({"preset": "blank"}));
+            mi(ui, app, "Blank (Three Columns)", "insert.footer", json!({"preset": "blankThree"}));
+            mi(ui, app, "Page Number", "insert.footer", json!({"preset": "pageNumber"}));
+            ui.separator();
+            mi(ui, app, "Edit Footer", "insert.editFooter", json!({}));
+            mi(ui, app, "Remove Footer", "insert.removeFooter", json!({}));
+        });
+        menu_button(ui, app, "pageNumber", Some("Page\nNumber"), "Page Number", true, "insert.pageNumber", |ui, app| {
+            mi(ui, app, "Top of Page", "insert.pageNumber", json!({"position": "top", "align": "right"}));
+            mi(ui, app, "Bottom of Page", "insert.pageNumber", json!({"position": "bottom", "align": "center"}));
+            mi(ui, app, "Page X of Y", "insert.pageNumber", json!({"position": "bottom", "format": "x of y"}));
+            mi(ui, app, "Current Position", "insert.pageNumber", json!({"position": "current"}));
+            mi(ui, app, "Format Page Numbers…", "ui.dialog", json!({"name": "pageNumbers"}));
+        });
+    });
+}
+
+/// The Header & Footer tab, shown while a header or footer is being edited.
+fn header_footer(app: &mut WordApp, ui: &mut Ui) {
+    let sect = wordcraft_engine::cmd::page::sect(&app.session);
+    header_footer_group(ui, app);
+    group(ui, "Insert", None, app, |ui, app| {
+        big(ui, app, "dateTime", "Date & Time", "insert.dateTime", json!({}), false);
+        big(ui, app, "picture", "Pictures", "insert.picture", json!({}), false);
+    });
+    group(ui, "Navigation", None, app, |ui, app| {
+        stack(ui, |ui| {
+            small(ui, app, "header", Some("Header"), "Edit Header", "insert.editHeader", json!({}), false);
+            small(ui, app, "footer", Some("Footer"), "Edit Footer", "insert.editFooter", json!({}), false);
+        });
+        stack(ui, |ui| {
+            small(ui, app, "outlineUp", Some("Previous"), "Previous Section", "hf.previous", json!({}), false);
+            small(ui, app, "outlineDown", Some("Next"), "Next Section", "hf.next", json!({}), false);
+        });
+    });
+    group(ui, "Options", None, app, |ui, app| {
+        stack(ui, |ui| {
+            let mut first = sect.title_page;
+            if ui.checkbox(&mut first, tl!("Different First Page")).changed() {
+                crate::widgets::run_from_ribbon(app, "layout.differentFirstPage", json!({ "value": first }));
+            }
+            let mut odd_even = app.session.doc.settings.even_odd_headers;
+            if ui.checkbox(&mut odd_even, tl!("Different Odd & Even Pages")).changed() {
+                crate::widgets::run_from_ribbon(app, "layout.differentOddEven", json!({ "value": odd_even }));
+            }
+        });
+    });
+    // How far the header and the footer sit from the page's edges, in the File › Options unit.
+    group(ui, "Position", None, app, |ui, app| {
+        let u = crate::options::unit();
+        let k = u.pt_per_unit();
+        egui::Grid::new("hf_position").spacing(vec2(4.0, 1.5)).show(ui, |ui| {
+            for (label, key, pt) in [("Header", "header", sect.header), ("Footer", "footer", sect.footer)] {
+                let mut v = pt / k;
+                ui.label(egui::RichText::new(tl!(label)).small());
+                let field = egui::DragValue::new(&mut v).speed(3.6 / k).range(0.0..=300.0 / k).measure(u).max_decimals(2);
+                if ui.add_sized(vec2(64.0, 20.0), field).changed() {
+                    let _ = app.run("hf.position", json!({ key: v * k }));
+                }
+                ui.end_row();
+            }
+        });
+    });
+    group(ui, "Close", None, app, |ui, app| {
+        big(ui, app, "closeOutline", "Close Header\nand Footer", "insert.closeHeader", json!({}), false);
+    });
+}
+
 fn outlining(app: &mut WordApp, ui: &mut Ui) {
     use wordcraft_engine::layout::outline::{BODY, para_level};
     let o = app.session.view.outline.clone();
@@ -2333,7 +2411,7 @@ fn smart_art_design(app: &mut WordApp, ui: &mut Ui) {
                 let sw = Rect::from_min_size(pos2(resp.rect.right() - 74.0, resp.rect.center().y - 6.0), vec2(66.0, 12.0));
                 crate::dialogs_smart_art::swatches(ui.painter(), sw, colors, &theme);
                 if resp.clicked() {
-                    let _ = app.run("smartArt.colors", json!({"variant": colors.id()}));
+                    crate::widgets::run_from_ribbon(app, "smartArt.colors", json!({"variant": colors.id()}));
                     ui.close();
                 }
             }
@@ -2785,7 +2863,7 @@ fn table_design(app: &mut WordApp, ui: &mut Ui) {
             ui.horizontal(|ui| {
                 for (_, id, name) in styles {
                     if crate::previews::table_style_tile(ui, app, &id).on_hover_text(name).clicked() {
-                        let _ = app.run("table.style", json!({"style": id}));
+                        crate::widgets::run_from_ribbon(app, "table.style", json!({"style": id}));
                     }
                 }
             });
@@ -3388,6 +3466,42 @@ mod tests {
         assert!(h.state().ui.backstage, "File › Options opened");
         assert_eq!(h.state().ui.options_pane, "language");
         assert_eq!(language_name(Some("de-DE")), "German (Germany)");
+    }
+
+    /// Opening a header or footer brings up its tab, whose options change the section; closing it
+    /// goes back to the tab that was showing.
+    #[test]
+    fn the_header_and_footer_tab_follows_the_caret() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = crate::WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
+        a.ui.tab = "Insert".into();
+        a.run("insert.editFooter", json!({})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut crate::WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        for _ in 0..4 {
+            h.step();
+        }
+        assert_eq!(h.state().ui.tab, "Header & Footer");
+        h.get_by_label("Different First Page").click();
+        h.get_by_label("Different Odd & Even Pages").click();
+        for _ in 0..4 {
+            h.step();
+        }
+        assert!(h.state().session.doc.last_section.title_page);
+        assert!(h.state().session.doc.settings.even_odd_headers);
+        assert!(editing_header_footer(&h.state().session), "the options leave the caret in the footer");
+        h.state_mut().run("insert.closeHeader", json!({})).unwrap();
+        for _ in 0..4 {
+            h.step();
+        }
+        assert_eq!(h.state().ui.tab, "Insert");
+        assert!(!contextual_tabs(&h.state().session).contains(&"Header & Footer"));
     }
 
     #[test]

@@ -37,6 +37,7 @@
 	All Caps	すべて大文字
 	All caps	すべて大文字
 	All Markup	すべての変更履歴
+	All done. We made {n} replacements.	完了しました。{n} 個を置き換えました。
 	Allow hanging punctuation	句読点のぶら下げを行う
 	Allow Latin text to wrap in the middle of a word	欧文を単語の途中で折り返す
 	Alt Text	代替テキスト
@@ -144,6 +145,7 @@
 	Millimeters	ミリメートル
 	Mirror indents	左右対称のインデント
 	More templates →	その他のテンプレート →
+	Multiple	倍数
 	New comments and tracked changes are recorded under this name and these initials.	新しいコメントと変更履歴は、この名前とイニシャルで記録されます。
 	New word	新しい単語
 	No document is open. Create a document or open one first.	開いている文書がありません。先に文書を作成するか開いてください。
@@ -1904,6 +1906,7 @@
 	Outlining	アウトライン
 	Outline Tools	アウトライン ツール
 	Close Outline\nView	アウトライン表示\nを閉じる
+	Close Header\nand Footer	ヘッダーとフッター\nを閉じる
 	A, B, C, …	A, B, C, …
 	Above the item	項目の上
 	Accessed on	アクセス日

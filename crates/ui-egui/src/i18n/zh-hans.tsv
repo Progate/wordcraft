@@ -49,6 +49,7 @@
 	All Caps	全部大写
 	All caps	全部大写
 	All Markup	所有标记
+	All done. We made {n} replacements.	已完成。共替换 {n} 处。
 	Allow hanging punctuation	允许标点溢出边界
 	Allow Latin text to wrap in the middle of a word	允许西文在单词中间换行
 	Alt Text	替代文字
@@ -132,6 +133,7 @@
 	Millimeters	毫米
 	Mirror indents	对称缩进
 	More templates →	更多模板 →
+	Multiple	多倍行距
 	New comments and tracked changes are recorded under this name and these initials.	新批注和修订将以此名称和缩写记录。
 	New word	新单词
 	No document is open. Create a document or open one first.	没有打开的文档。请先新建或打开一个文档。
@@ -1863,6 +1865,7 @@
 	Outlining	大纲显示
 	Outline Tools	大纲工具
 	Close Outline\nView	关闭\n大纲视图
+	Close Header\nand Footer	关闭\n页眉和页脚
 	A, B, C, …	A, B, C, …
 	Above the item	项目上方
 	Accessed on	访问日期
