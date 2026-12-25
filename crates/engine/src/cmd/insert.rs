@@ -582,6 +582,8 @@ fn remove_hf(s: &mut Session, v: &Value, header: bool) -> CmdResult {
             }
         }
         if blank {
+            // Emptied on purpose: closing or saving must not take it for one just made and never written.
+            s.new_header_parts.retain(|n| *n != id);
             let style = if header { "Header" } else { "Footer" };
             s.doc.set_story(StoryRef::Part(id), vec![para_block(Paragraph::new().styled(style))])?;
         }
@@ -1114,10 +1116,12 @@ mod tests {
             let (mut s, _) = two_sections();
             let own = s.doc.add_part(PartKind::Header, vec![para_block(Paragraph::with_text("Own", CharProps::default()))]);
             s.doc.last_section.headers.default = Some(own);
+            s.new_header_parts.push(own);
             s.touch();
             s.run("insert.editHeader", &json!({"page": page})).unwrap();
             s.run("insert.removeHeader", &json!({})).unwrap();
             assert_eq!(s.sel.focus.story, StoryRef::Body);
+            s.run("insert.closeHeader", &json!({})).unwrap();
             let shown =
                 s.layout().pages.iter().map(|p| p.header_story.map_or(String::new(), |id| s.doc.plain_text(StoryRef::Part(id)))).collect::<Vec<_>>();
             assert_eq!(shown, want, "page {page}");
