@@ -457,28 +457,6 @@ mod tests {
         assert_eq!(labels(&mut s), ["1.", "a.", "1.", "○", "2.", "a."]);
     }
 
-    /// Headings numbered by their style take the numbering commands, and only from the caret on.
-    #[test]
-    fn numbering_commands_work_on_headings_numbered_by_their_style() {
-        let mut s = typed(&["One", "Text", "Two", "More", "Three"]);
-        for t in ["One", "Two", "Three"] {
-            s.run("select.text", &json!({"text": t})).unwrap();
-            s.run("para.heading1", &json!({})).unwrap();
-        }
-        s.run("list.multilevelPreset", &json!({"preset": "headings"})).unwrap();
-        let before = labels(&mut s);
-        assert_eq!(before.len(), 3);
-        s.run("select.text", &json!({"text": "Two"})).unwrap();
-        s.run("para.setNumberingValue", &json!({"value": 5})).unwrap();
-        let set = labels(&mut s);
-        assert_eq!(set[0], before[0]);
-        assert_eq!([&set[1], &set[2]], [&before[1].replace('2', "5"), &before[2].replace('3', "6")]);
-        s.run("para.continueNumbering", &json!({})).unwrap();
-        assert_eq!(labels(&mut s), before);
-        s.run("para.restartNumbering", &json!({})).unwrap();
-        assert_eq!(labels(&mut s), [&before[0], &before[0], &before[1]].map(String::as_str));
-    }
-
     /// The bullet goes to the level the item is at, and the other items keep theirs.
     #[test]
     fn a_new_bullet_shows_on_a_lower_level_item() {
