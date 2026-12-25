@@ -142,6 +142,7 @@
 	All Levels	Sve razine
 	All Markup	Sve oznake
 	All caps	Sva velika slova
+	All done. We made {n} replacements.	Gotovo. Broj zamjena: {n}.
 	All files	Sve datoteke
 	All pages	Sve stranice
 	All pages in the range	Sve stranice u rasponu
@@ -436,6 +437,7 @@
 	Close Header and Footer	Zatvori zaglavlje i podnožje
 	Close Outline View	Zatvori prikaz strukture
 	Close Outline\nView	Zatvori prikaz\nstrukture
+	Close Header\nand Footer	Zatvori zaglavlje\ni podnožje
 	Clustered Bar	Grupirana traka
 	Clustered Column	Grupirani stupac
 	Col #:	Br. stupca:
@@ -1369,6 +1371,7 @@ template	Letter	Pismo
 	Multilevel List Library	Biblioteka višerazinskih popisa
 	Article I.	Članak I.
 	Chapter 1	Poglavlje 1
+	Multiple	Višestruko
 	Page Number Format	Format broja stranice
 	Page numbering	Numeriranje stranica
 	Section 1.01	Odjeljak 1.01

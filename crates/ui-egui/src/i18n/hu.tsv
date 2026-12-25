@@ -47,6 +47,7 @@
 	All Caps	Csupa nagybetű
 	All caps	Csupa nagybetű
 	All Markup	Minden jelölés
+	All done. We made {n} replacements.	Kész. Cserék száma: {n}.
 	Alt Text	Helyettesítő szöveg
 	Annotation Reference	Jegyzethivatkozás
 	Annotation Subject	Jegyzet tárgya
@@ -90,6 +91,7 @@
 	Continue from previous section	Folytatás az előző szakaszból
 	Delete Bookmark	Könyvjelző törlése
 	Hidden bookmarks	Rejtett könyvjelzők
+	Multiple	Többszörös
 	Page Number Format	Oldalszám formátuma
 	Page numbering	Oldalszámozás
 	Sort by:	Rendezés:
@@ -2438,6 +2440,7 @@
 	Outlining	Vázlatkészítés
 	Outline Tools	Vázlateszközök
 	Close Outline\nView	Vázlatnézet\nbezárása
+	Close Header\nand Footer	Élőfej és élőláb\nbezárása
 	APA	APA
 	Chicago	Chicago
 	GB/T 7714	GB/T 7714

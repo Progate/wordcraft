@@ -48,6 +48,7 @@
 	All Caps	GROSSBUCHSTABEN
 	All caps	Großbuchstaben
 	All Markup	Alle Änderungen
+	All done. We made {n} replacements.	Fertig. Anzahl der Ersetzungen: {n}.
 	Allow hanging punctuation	Hängende Satzzeichen zulassen
 	Allow Latin text to wrap in the middle of a word	Lateinischen Text mitten im Wort umbrechen
 	Alt Text	Alternativtext
@@ -106,6 +107,7 @@
 	Link level to style:	Ebene mit Formatvorlage verknüpfen:
 	List Definition	Listendefinition
 	More templates →	Weitere Vorlagen →
+	Multiple	Mehrfach
 	No document is open. Create a document or open one first.	Es ist kein Dokument geöffnet. Erstellen oder öffnen Sie zuerst ein Dokument.
 	No templates match your search.	Keine Vorlagen entsprechen Ihrer Suche.
 	Nothing	Keine
@@ -1832,6 +1834,7 @@
 	Outlining	Gliederung
 	Outline Tools	Gliederungstools
 	Close Outline\nView	Gliederungsansicht\nschließen
+	Close Header\nand Footer	Kopf- und Fußzeile\nschließen
 	A, B, C, …	A, B, C, …
 	Above the item	Über dem Element
 	Accessed on	Abgerufen am

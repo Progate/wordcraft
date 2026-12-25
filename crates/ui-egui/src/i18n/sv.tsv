@@ -53,6 +53,7 @@
 	All Caps	Versaler
 	All Markup	All märkning
 	All caps	Versaler
+	All done. We made {n} replacements.	Klart. Antal ersättningar: {n}.
 	Allow hanging punctuation	Tillåt hängande skiljetecken
 	Allow Latin text to wrap in the middle of a word	Tillåt radbrytning mitt i ord i latinsk text
 	Alt Text	Alternativtext
@@ -116,6 +117,7 @@
 	Mark grammar errors as you type	Visa grammatikfel medan du skriver
 	Measurement units:	Måttenheter:
 	Millimeters	Millimeter
+	Multiple	Flera
 	New comments and tracked changes are recorded under this name and these initials.	Nya kommentarer och spårade ändringar sparas med det här namnet och de här initialerna.
 	New word	Nytt ord
 	No words yet. Add to Dictionary on a misspelled word puts it here.	Inga ord än. Välj Lägg till i ordlistan på ett felstavat ord, så hamnar det här.
@@ -1872,6 +1874,7 @@
 	Outlining	Disposition
 	Outline Tools	Dispositionsverktyg
 	Close Outline\nView	Stäng\ndispositionsvyn
+	Close Header\nand Footer	Stäng sidhuvud\noch sidfot
 	A, B, C, …	A, B, C, …
 	Above the item	Ovanför objektet
 	Accessed on	Hämtad den

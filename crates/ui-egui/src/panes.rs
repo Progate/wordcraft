@@ -366,6 +366,10 @@ fn comments(app: &mut WordApp, ui: &mut Ui) {
     }
     ui.separator();
     let list = app.session.run("review.comments", &json!({})).unwrap_or_default();
+    let new = app.new_comment_focus.take();
+    if new.is_some() {
+        app.canvas.want_focus = false;
+    }
     let t = Tokens::get(ui.ctx());
     egui::ScrollArea::vertical().show(ui, |ui| {
         for c in list.as_array().cloned().unwrap_or_default() {
@@ -384,7 +388,7 @@ fn comments(app: &mut WordApp, ui: &mut Ui) {
                     }
                 });
                 // Editable comment text (one undo step per edit, like the balloons).
-                comment_editor(app, ui, id as u32, None, false);
+                comment_editor(app, ui, id as u32, None, new == Some(id as u32));
                 let open_key = egui::Id::new(("comment_reply_open", id));
                 let mut replying = ui.data(|d| d.get_temp::<bool>(open_key)).unwrap_or(false);
                 ui.horizontal(|ui| {
@@ -481,6 +485,7 @@ pub(crate) fn comment_editor(app: &mut WordApp, ui: &mut Ui, id: u32, font: Opti
     let r = ui.add(edit);
     if focus {
         r.request_focus();
+        r.scroll_to_me(None);
     }
     if r.changed() {
         drafts(app).edits.insert(id, text);

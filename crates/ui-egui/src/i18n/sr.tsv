@@ -54,6 +54,7 @@
 	All Caps	Сва велика слова
 	All caps	Сва велика слова
 	All Markup	Све измене
+	All done. We made {n} replacements.	Готово. Број замена: {n}.
 	Allow hanging punctuation	Дозволи висећу интерпункцију
 	Allow Latin text to wrap in the middle of a word	Дозволи прелом латиничног текста усред речи
 	Alphabetical	Азбучно
@@ -146,6 +147,7 @@
 	Mark grammar errors as you type	Означавај граматичке грешке током куцања
 	Measurement units:	Јединице мере:
 	Millimeters	Милиметри
+	Multiple	Вишеструко
 	New comments and tracked changes are recorded under this name and these initials.	Нови коментари и праћене измене бележе се под овим именом и иницијалима.
 	New word	Нова реч
 	No document is open. Create a document or open one first.	Ниједан документ није отворен. Прво направите или отворите документ.
@@ -1865,6 +1867,7 @@
 	Outlining	Контура
 	Outline Tools	Алатке контуре
 	Close Outline\nView	Затвори приказ\nконтуре
+	Close Header\nand Footer	Затвори заглавље\nи подножје
 	A, B, C, …	A, B, C, …
 	Above the item	Изнад ставке
 	Accessed on	Приступљено

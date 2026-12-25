@@ -118,7 +118,7 @@ pub struct NumberingValueForm {
 impl NumberingValueForm {
     /// None outside a numbered list, where there is no number to set.
     pub fn read(app: &WordApp) -> Option<NumberingValueForm> {
-        wordcraft_engine::cmd::para::numbered_at_caret(&app.session)?;
+        wordcraft_engine::cmd::para::first_selected_item(&app.session)?;
         Some(NumberingValueForm { list: ListStart::New, value: 1 })
     }
 

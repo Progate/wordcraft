@@ -74,6 +74,7 @@
 	All Caps	Všechna velká
 	All caps	Všechna velká
 	All Markup	Všechny revize
+	All done. We made {n} replacements.	Hotovo. Počet nahrazení: {n}.
 	All symbol sets	Všechny sady symbolů
 	Allow hanging punctuation	Povolit předsazenou interpunkci
 	Allow Latin text to wrap in the middle of a word	Povolit zalomení latinky uprostřed slova
@@ -143,6 +144,7 @@
 	Continue from previous section	Pokračovat z předchozího oddílu
 	Delete Bookmark	Odstranit záložku
 	Hidden bookmarks	Skryté záložky
+	Multiple	Násobky
 	Page Number Format	Formát čísel stránek
 	Page numbering	Číslování stránek
 	Sort by:	Seřadit podle:
@@ -2412,6 +2414,7 @@ preview	Title	Ukázka
 	Outlining	Osnova
 	Outline Tools	Nástroje osnovy
 	Close Outline\nView	Zavřít\nzobrazení osnovy
+	Close Header\nand Footer	Zavřít záhlaví\na zápatí
 	Use wildcards	Používat zástupné znaky
 	Wildcards (regex)	Zástupné znaky (regex)
 	Special	Speciální

@@ -616,14 +616,15 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("hf.previous", "Previous Section", "Header & Footer › Navigation", |s, _| hf_nav(s, -1)).pure(),
         CommandSpec::new("hf.position", "Header/Footer Position", "Header & Footer › Position", |s, v| {
             let (h, f) = (p::f32(v, "header"), p::f32(v, "footer"));
-            let block = s.sel.focus.path.0.first().copied().unwrap_or(0) as usize;
-            let sect = s.doc.section_mut(block);
-            if let Some(h) = h {
-                sect.header = h.clamp(0.0, 300.0);
-            }
-            if let Some(f) = f {
-                sect.footer = f.clamp(0.0, 300.0);
-            }
+            super::page::with_sect(s, |x| {
+                if let Some(h) = h {
+                    x.header = h.clamp(0.0, 300.0);
+                }
+                if let Some(f) = f {
+                    x.footer = f.clamp(0.0, 300.0);
+                }
+            })?;
+            let sect = super::page::sect(s);
             Ok(json!({"header": sect.header, "footer": sect.footer}))
         })
         .params(r#"{"header"?: pt, "footer"?: pt}"#),
@@ -652,13 +653,7 @@ pub fn specs() -> Vec<CommandSpec> {
         }),
         CommandSpec::new("para.setNumberingValue", "Set Numbering Value", "Home › Paragraph › Numbering", |s, v| {
             let value = p::u64(v, "value").unwrap_or(1).clamp(0, 100_000) as u32;
-            let f = s.sel.focus.clone();
-            let n = s
-                .doc
-                .para_at(&f)
-                .and_then(|x| x.props.numbering)
-                .filter(|n| n.num != 0)
-                .ok_or_else(|| CmdError::Failed("not in a numbered list".into()))?;
+            let (f, n) = super::para::first_selected_item(s).ok_or_else(|| CmdError::Failed("not in a numbered list".into()))?;
             let new = s.doc.numbering.restart(n.num).ok_or_else(|| CmdError::Failed("bad list".into()))?;
             if let Some(num) = s.doc.numbering.nums.iter_mut().find(|x| x.id == new) {
                 num.start_overrides = vec![(n.level, value)];
@@ -1822,23 +1817,33 @@ fn document_entry(doc: &Document, name: &str, gallery: &str) -> Option<usize> {
     g.iter().position(|e| e.name == name && e.gallery == gallery).or_else(|| g.iter().position(|e| e.name == name))
 }
 
-fn hf_nav(s: &mut Session, dir: i32) -> CmdResult {
-    let StoryRef::Part(cur) = s.sel.focus.story else { return Err(CmdError::Disabled("edit a header or footer first".into())) };
-    let mut ids: Vec<u32> = Vec::new();
-    for (_, sect) in s.doc.sections() {
-        for id in [sect.headers.default, sect.headers.first, sect.headers.even, sect.footers.default, sect.footers.first, sect.footers.even]
-            .into_iter()
-            .flatten()
+/// To the next (or previous) header, or footer when in one: the section's other ones (first page,
+/// even pages), then the neighbouring section's. Pages that show none are passed over, and it stays
+/// put at either end.
+fn hf_nav(s: &mut Session, dir: isize) -> CmdResult {
+    let Some((_, kind)) = super::page::header_footer_on_page(s) else {
+        return Err(CmdError::Disabled("edit a header or footer first".into()));
+    };
+    let layout = s.layout();
+    let shown = |pg: &wordcraft_layout::Page| {
+        let id = if kind == wordcraft_doc::PartKind::Header { pg.header_story } else { pg.footer_story };
+        id.filter(|id| s.doc.parts.contains_key(id))
+    };
+    // The first page each of them is on, in page order.
+    let mut stops: Vec<(usize, u32, &wordcraft_layout::Page)> = Vec::new();
+    let same = |a: &wordcraft_layout::Page, b: &wordcraft_layout::Page| (a.section, a.hf_slot) == (b.section, b.hf_slot);
+    for (i, pg) in layout.pages.iter().enumerate() {
+        if let Some(id) = shown(pg)
+            && !stops.iter().any(|(.., q)| same(pg, q))
         {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
+            stops.push((i, id, pg));
         }
     }
-    let i = ids.iter().position(|x| *x == cur).unwrap_or(0) as i32;
-    let n = ids.len().max(1) as i32;
-    let next = ids.get(((i + dir).rem_euclid(n)) as usize).copied().unwrap_or(cur);
-    s.sel = Selection::caret(s.doc.start_of(StoryRef::Part(next)));
+    let here = layout.pages.get(s.page_hint).and_then(|pg| stops.iter().position(|(.., q)| same(pg, q)));
+    if let Some(&(page, id, _)) = here.unwrap_or(0).checked_add_signed(dir).and_then(|i| stops.get(i)) {
+        s.page_hint = page;
+        s.sel = Selection::caret(s.doc.start_of(StoryRef::Part(id)));
+    }
     sel_result(s)
 }
 

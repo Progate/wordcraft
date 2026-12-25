@@ -44,6 +44,7 @@
 	All Caps	Tümü Büyük Harf
 	All caps	Tümü büyük harf
 	All Markup	Tüm İşaretler
+	All done. We made {n} replacements.	Tamamlandı. Yapılan değiştirme sayısı: {n}.
 	Alt Text	Alternatif Metin
 	Annotation Reference	Açıklama Başvurusu
 	Annotation Subject	Açıklama Konusu
@@ -87,6 +88,7 @@
 	Continue from previous section	Önceki bölümden devam et
 	Delete Bookmark	Yer İşaretini Sil
 	Hidden bookmarks	Gizli yer işaretleri
+	Multiple	Katsayı
 	Page Number Format	Sayfa numarası biçimi
 	Page numbering	Sayfa numaralandırma
 	Sort by:	Sıralama ölçütü:
@@ -2321,6 +2323,7 @@ preview	Title	Örnek
 	Outlining	Anahat
 	Outline Tools	Anahat araçları
 	Close Outline\nView	Anahat görünümünü\nkapat
+	Close Header\nand Footer	Üstbilgi ve\nAltbilgiyi Kapat
 # Wrap Text context menu (#513).
 	Move with Text	Metinle birlikte taşı
 	Fix Position on Page	Sayfadaki konumu sabitle

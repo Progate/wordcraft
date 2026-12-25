@@ -48,6 +48,7 @@
 	All Caps	Wersaliki
 	All Markup	Wszystkie znaczniki
 	All caps	Wersaliki
+	All done. We made {n} replacements.	Gotowe. Liczba zamian: {n}.
 	Alt Text	Tekst alternatywny
 	Apply Character Style	Zastosuj styl znaku
 	Apply Style	Zastosuj styl
@@ -86,6 +87,7 @@
 	Continue from previous section	Kontynuuj od poprzedniej sekcji
 	Delete Bookmark	Usuń zakładkę
 	Hidden bookmarks	Ukryte zakładki
+	Multiple	Wielokrotność
 	Page Number Format	Format numerów stron
 	Page numbering	Numeracja stron
 	Sort by:	Sortuj według:
@@ -1777,6 +1779,7 @@
 	Clipboard Contents	Zawartość schowka
 	Close Outline View	Zamknij widok konspektu
 	Close Outline\nView	Zamknij widok\nkonspektu
+	Close Header\nand Footer	Zamknij nagłówek\ni stopkę
 	Clustered Bar	Słupkowy grupowany
 	Clustered Column	Kolumnowy grupowany
 	Collapse	Zwiń

@@ -39,6 +39,7 @@
 	All Caps	모두 대문자
 	All caps	모두 대문자
 	All Markup	모든 변경 내용
+	All done. We made {n} replacements.	완료했습니다. {n}개를 바꾸었습니다.
 	Allow hanging punctuation	문장 부호 내어쓰기 허용
 	Allow Latin text to wrap in the middle of a word	라틴 문자가 단어 중간에서 줄 바꿈되도록 허용
 	Alt Text	대체 텍스트
@@ -107,6 +108,7 @@
 	Mark grammar errors as you type	입력할 때 문법 오류 표시
 	Measurement units:	측정 단위:
 	Millimeters	밀리미터
+	Multiple	배수
 	New comments and tracked changes are recorded under this name and these initials.	새 댓글과 변경 내용 추적은 이 이름과 이니셜로 기록됩니다.
 	New word	새 단어
 	No words yet. Add to Dictionary on a misspelled word puts it here.	아직 단어가 없습니다. 맞춤법이 틀린 단어에서 사전에 추가를 선택하면 여기에 표시됩니다.
@@ -1834,6 +1836,7 @@
 	Outlining	개요
 	Outline Tools	개요 도구
 	Close Outline\nView	개요 보기\n닫기
+	Close Header\nand Footer	머리글/바닥글\n닫기
 	A, B, C, …	A, B, C, …
 	Above the item	항목 위
 	Accessed on	접속 날짜

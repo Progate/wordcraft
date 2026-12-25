@@ -48,6 +48,7 @@
 	All Caps	Tudo em maiúsculas
 	All caps	Tudo em maiúsculas
 	All Markup	Todas as marcações
+	All done. We made {n} replacements.	Pronto. Substituições feitas: {n}.
 	Allow hanging punctuation	Permitir pontuação pendente
 	Allow Latin text to wrap in the middle of a word	Permitir que o texto latino quebre no meio de uma palavra
 	Alt Text	Texto alternativo
@@ -117,6 +118,7 @@
 	Mark grammar errors as you type	Marcar erros gramaticais enquanto você digita
 	Measurement units:	Unidades de medida:
 	Millimeters	Milímetros
+	Multiple	Múltiplos
 	New comments and tracked changes are recorded under this name and these initials.	Novos comentários e alterações controladas são registrados com este nome e estas iniciais.
 	New word	Nova palavra
 	No document is open. Create a document or open one first.	Nenhum documento está aberto. Crie ou abra um documento primeiro.
@@ -1863,6 +1865,7 @@
 	Outlining	Estrutura de tópicos
 	Outline Tools	Ferramentas de tópicos
 	Close Outline\nView	Fechar estrutura\nde tópicos
+	Close Header\nand Footer	Fechar cabeçalho\ne rodapé
 	A, B, C, …	A, B, C, …
 	Above the item	Acima do item
 	Accessed on	Acessado em

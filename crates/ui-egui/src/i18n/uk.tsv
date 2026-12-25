@@ -50,6 +50,7 @@
 	All Caps	Усі великі літери
 	All caps	Усі великі літери
 	All Markup	Усі позначки
+	All done. We made {n} replacements.	Готово. Виконано замін: {n}.
 	Allow hanging punctuation	Дозволити висячу пунктуацію
 	Allow Latin text to wrap in the middle of a word	Дозволити розрив латинського тексту посеред слова
 	Alt Text	Альтернативний текст
@@ -119,6 +120,7 @@
 	Mark grammar errors as you type	Позначати граматичні помилки під час введення
 	Measurement units:	Одиниці виміру:
 	Millimeters	Міліметри
+	Multiple	Множник
 	New comments and tracked changes are recorded under this name and these initials.	Нові коментарі та відстежувані зміни записуються під цим іменем і цими ініціалами.
 	New word	Нове слово
 	No document is open. Create a document or open one first.	Немає відкритого документа. Спочатку створіть або відкрийте документ.
@@ -1863,6 +1865,7 @@
 	Outlining	Структура
 	Outline Tools	Знаряддя плану
 	Close Outline\nView	Закрити\nрежим плану
+	Close Header\nand Footer	Закрити\nколонтитули
 	A, B, C, …	A, B, C, …
 	Above the item	Над елементом
 	Accessed on	Дата звернення

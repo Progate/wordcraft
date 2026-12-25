@@ -90,6 +90,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     sec.headers = Default::default();
                 }
             }
+            leave_removed(s, PartKind::Header);
             sel_result(s)
         }),
         CommandSpec::new("insert.removeFooter", "Remove Footer", "Insert › Header & Footer › Footer", |s, _| {
@@ -102,6 +103,7 @@ pub fn specs() -> Vec<CommandSpec> {
                     sec.footers = Default::default();
                 }
             }
+            leave_removed(s, PartKind::Footer);
             sel_result(s)
         }),
         CommandSpec::new("insert.dateTime", "Date & Time", "Insert › Text", date_time).params(r#"{"format"?: "M/d/yyyy", "update"?: bool}"#),
@@ -551,13 +553,31 @@ fn bookmark(s: &mut Session, v: &Value) -> CmdResult {
     sel_result(s)
 }
 
+/// After Remove Header (or Footer): a caret in the one taken away goes to the body, or typing would
+/// go into text no page shows.
+fn leave_removed(s: &mut Session, kind: PartKind) {
+    if super::page::header_footer_at_caret(s).is_some_and(|(_, k)| k == kind) {
+        s.sel = Selection::caret(s.doc.start_of(StoryRef::Body));
+    }
+}
+
 /// The header (or footer) of the caret's section in the slot the caret's page uses (first page,
 /// even page or the default), made when there is none: with Different First Page on, a header
 /// inserted on page 1 is the one page 1 shows (#2826).
 fn hf_part(s: &mut Session, header: bool) -> u32 {
-    let block = s.sel.focus.path.0.first().copied().unwrap_or(0) as usize;
+    // From a header or footer, it is the one the page shows, which may be an earlier section's.
+    if super::page::header_footer_on_page(s).is_some()
+        && let Ok(Some(id)) = shown_hf(s, s.page_hint, header)
+    {
+        return id;
+    }
     let layout = s.layout();
+    let section = super::page::section_index_of_focus(s);
+    let block = s.doc.sections().get(section).map_or(0, |(end, _)| *end);
     let page = if s.sel.focus.story == StoryRef::Body { layout.page_of(&s.sel.focus) } else { Some(s.page_hint) };
+    if let Some(page) = page {
+        s.page_hint = page;
+    }
     let slot = page.and_then(|pg| layout.pages.get(pg)).map(|pg| pg.hf_slot).unwrap_or_default();
     fn slot_of(slot: wordcraft_layout::HfSlot, set: &mut wordcraft_doc::section::HeaderSet) -> &mut Option<u32> {
         match slot {
@@ -614,22 +634,19 @@ fn header_footer(s: &mut Session, v: &Value, header: bool) -> CmdResult {
 
 fn edit_hf(s: &mut Session, v: &Value, header: bool) -> CmdResult {
     let mut page = p::u64(v, "page").map(|page| usize::try_from(page).unwrap_or(usize::MAX));
-    if page.is_none() && s.sel.focus.story == StoryRef::Body {
-        // The caret's page: with Different First Page on, page 1 edits its own header (#2826).
+    if page.is_none() {
+        // The caret's page: with Different First Page on, page 1 edits its own header (#2826). A
+        // header is on many pages, so from one the page is the one being edited.
         let focus = s.sel.focus.clone();
-        page = s.layout().page_of(&focus);
+        super::page::header_footer_on_page(s);
+        let layout = s.layout();
+        page = if focus.story == StoryRef::Body { layout.page_of(&focus) } else { Some(s.page_hint).filter(|pg| *pg < layout.pages.len()) };
     }
     let shown = match page {
         Some(page) => shown_hf(s, page, header)?,
         None => {
-            let block = s.sel.focus.path.0.first().copied().unwrap_or(0) as usize;
-            let set = s
-                .doc
-                .sections()
-                .into_iter()
-                .find(|(end, _)| block <= *end)
-                .or_else(|| s.doc.sections().pop())
-                .map(|(_, sp)| if header { sp.headers.default } else { sp.footers.default });
+            let section = super::page::section_index_of_focus(s);
+            let set = s.doc.sections().get(section).map(|(_, sp)| if header { sp.headers.default } else { sp.footers.default });
             set.flatten().filter(|id| s.doc.parts.contains_key(id))
         }
     };
@@ -679,7 +696,7 @@ fn create_hf(s: &mut Session, v: &Value, header: bool) -> CmdResult {
 /// page uses (first page, even page or the default), as Word creates on a double-click in the
 /// empty header area (#960). It goes in the first section: sections link to the previous one by
 /// default, so as in Word it shows on every page that uses that slot and has none of its own.
-fn page_hf_part(s: &mut Session, page: usize, header: bool) -> Result<u32, CmdError> {
+pub(crate) fn page_hf_part(s: &mut Session, page: usize, header: bool) -> Result<u32, CmdError> {
     if let Some(id) = shown_hf(s, page, header)? {
         return Ok(id);
     }
@@ -974,6 +991,142 @@ fn cover_page(s: &mut Session, v: &Value) -> CmdResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two sections of one page each, the second showing the first one's header "Top".
+    fn two_sections() -> (Session, u32) {
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("text.insert", &json!({"text": "One"})).unwrap();
+        s.run("layout.break", &json!({"kind": "nextPage"})).unwrap();
+        s.run("text.insert", &json!({"text": "Two"})).unwrap();
+        assert_eq!(s.layout().pages.len(), 2);
+        let top = s.run("insert.editHeader", &json!({"page": 0})).unwrap()["story"].as_u64().unwrap() as u32;
+        s.run("text.insert", &json!({"text": "Top"})).unwrap();
+        assert_eq!(s.layout().pages[1].header_story, Some(top));
+        (s, top)
+    }
+
+    /// From a header, Edit Footer and the header's options are about the page being edited, also
+    /// where that page shows an earlier section's header.
+    #[test]
+    fn a_header_belongs_to_the_section_of_the_page_being_edited() {
+        let (mut s, top) = two_sections();
+        s.run("insert.editHeader", &json!({"page": 1})).unwrap();
+        assert_eq!(s.sel.focus.story, StoryRef::Part(top));
+        s.run("hf.position", &json!({"header": 50})).unwrap();
+        let header = |s: &Session| s.doc.sections().iter().map(|(_, x)| x.header).collect::<Vec<_>>();
+        assert_eq!(header(&s), [wordcraft_doc::section::SectionProps::default().header, 50.0]);
+        s.run("layout.differentFirstPage", &json!({"value": true})).unwrap();
+        assert_eq!(s.doc.sections().iter().map(|(_, x)| x.title_page).collect::<Vec<_>>(), [false, true]);
+        s.run("insert.editFooter", &json!({})).unwrap();
+        assert_eq!(s.page_hint, 1, "the footer of the same page");
+        let StoryRef::Part(foot) = s.sel.focus.story else { panic!("in the footer") };
+        assert_eq!(s.layout().pages[1].footer_story, Some(foot));
+    }
+
+    /// An option that gives the page another header goes to that one, so the next option is still
+    /// about the same section.
+    #[test]
+    fn header_options_go_on_with_the_same_page() {
+        let (mut s, top) = two_sections();
+        s.run("insert.editHeader", &json!({"page": 1})).unwrap();
+        let title = |s: &Session| s.doc.sections().iter().map(|(_, x)| x.title_page).collect::<Vec<_>>();
+        let depth = s.undo_depth();
+        s.run("layout.differentFirstPage", &json!({})).unwrap();
+        assert_eq!(s.undo_depth(), depth + 1, "one step, with the header it makes");
+        assert_eq!(title(&s), [false, true]);
+        assert_ne!(s.sel.focus.story, StoryRef::Part(top), "in the page's own first-page header");
+        s.run("layout.differentFirstPage", &json!({})).unwrap();
+        assert_eq!(title(&s), [false, false]);
+        assert_eq!(s.sel.focus.story, StoryRef::Part(top));
+        s.run("layout.differentOddEven", &json!({"value": true})).unwrap();
+        s.run("layout.differentFirstPage", &json!({"value": true})).unwrap();
+        assert_eq!(title(&s), [false, true]);
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        assert_eq!(s.doc.parts.values().filter(|p| p.kind == PartKind::Header).count(), 1, "no empty header left behind");
+    }
+
+    /// A preset chosen in a header an earlier section made changes that header, for both.
+    #[test]
+    fn a_preset_in_an_inherited_header_changes_it_for_both_sections() {
+        let (mut s, top) = two_sections();
+        s.run("insert.editHeader", &json!({"page": 1})).unwrap();
+        s.run("insert.header", &json!({"text": "New"})).unwrap();
+        assert_eq!(s.sel.focus.story, StoryRef::Part(top));
+        assert_eq!(s.doc.plain_text(StoryRef::Part(top)), "New");
+        assert_eq!(s.layout().pages.iter().map(|p| p.header_story).collect::<Vec<_>>(), [Some(top); 2]);
+    }
+
+    /// A caret put in a header by its position, with the last page used elsewhere.
+    #[test]
+    fn a_caret_set_in_a_header_uses_a_page_that_shows_it() {
+        let (mut s, top) = two_sections();
+        let own = s.doc.add_part(PartKind::Header, vec![para_block(Paragraph::new())]);
+        s.doc.last_section.headers.default = Some(own);
+        s.touch();
+        s.page_hint = 0;
+        s.sel = Selection::caret(s.doc.start_of(StoryRef::Part(own)));
+        s.run("insert.header", &json!({"text": "Own"})).unwrap();
+        assert_eq!((s.doc.plain_text(StoryRef::Part(top)), s.doc.plain_text(StoryRef::Part(own))), ("Top".into(), "Own".into()));
+        s.page_hint = 0;
+        s.run("layout.differentFirstPage", &json!({"value": true})).unwrap();
+        assert_eq!(s.doc.sections().iter().map(|(_, x)| x.title_page).collect::<Vec<_>>(), [false, true]);
+        assert_eq!(s.page_hint, 1);
+    }
+
+    #[test]
+    fn removing_the_header_being_edited_puts_the_caret_in_the_body() {
+        let (mut s, top) = two_sections();
+        s.run("insert.removeFooter", &json!({})).unwrap();
+        assert_eq!(s.sel.focus.story, StoryRef::Part(top), "the header is still there");
+        s.run("insert.removeHeader", &json!({})).unwrap();
+        assert_eq!(s.sel.focus.story, StoryRef::Body);
+    }
+
+    /// Next and Previous keep to headers (or footers), go through a section's first-page one and its
+    /// default, then the next section's, and stop at the ends.
+    #[test]
+    fn next_and_previous_header_go_section_by_section_and_stop() {
+        let (mut s, top) = two_sections();
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        s.run("caret.docEnd", &json!({})).unwrap();
+        s.run("insert.pageBreak", &json!({})).unwrap();
+        s.run("insert.editFooter", &json!({"page": 0})).unwrap();
+        s.run("text.insert", &json!({"text": "Foot"})).unwrap();
+        s.run("insert.editHeader", &json!({"page": 1})).unwrap();
+        s.run("layout.differentFirstPage", &json!({"value": true})).unwrap();
+        s.run("insert.editHeader", &json!({"page": 0})).unwrap();
+        let mut seen = Vec::new();
+        for cmd in ["hf.next", "hf.next", "hf.next", "hf.previous", "hf.previous", "hf.previous"] {
+            s.run(cmd, &json!({})).unwrap();
+            let (page, StoryRef::Part(id)) = (s.page_hint, s.sel.focus.story) else { panic!("left the header") };
+            assert_eq!(s.layout().pages[page].header_story, Some(id));
+            assert_eq!(id == top, page != 1, "page 1 has its own first-page header");
+            seen.push(page);
+        }
+        assert_eq!(seen, [1, 2, 2, 1, 0, 0]);
+        let depth = s.undo_depth();
+        s.run("insert.editFooter", &json!({"page": 0})).unwrap();
+        for (cmd, page) in [("hf.next", 2), ("hf.next", 2), ("hf.previous", 0)] {
+            s.run(cmd, &json!({})).unwrap();
+            assert_eq!(s.page_hint, page, "page 1 has no first-page footer to go to");
+        }
+        assert_eq!(s.undo_depth(), depth, "going there changes nothing");
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        assert!(s.run("hf.next", &json!({})).is_err());
+    }
+
+    /// A text box in a header is part of it.
+    #[test]
+    fn a_text_box_in_a_header_belongs_to_it() {
+        let (mut s, top) = two_sections();
+        s.run("insert.textBox", &json!({"text": "Note"})).unwrap();
+        s.layout();
+        let part = s.doc.parts.iter().find(|(_, p)| p.kind == PartKind::TextBox).map(|(id, _)| *id).unwrap();
+        s.sel = Selection::caret(s.doc.start_of(StoryRef::Part(part)));
+        assert_eq!(crate::cmd::page::header_footer_at_caret(&s), Some((top, PartKind::Header)));
+        s.run("insert.removeHeader", &json!({})).unwrap();
+        assert_eq!(s.sel.focus.story, StoryRef::Body);
+    }
 
     /// #960: editing the header of a page that has none creates the one that page shows (first
     /// page, even page or default); typing goes into it, and closing an unwritten one takes it
