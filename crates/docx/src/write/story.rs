@@ -1117,6 +1117,19 @@ impl Writer<'_> {
         // its place in it instead.
         let part = (*story).and_then(|id| self.doc.parts.get(&id).filter(|p| p.kind == wordcraft_doc::PartKind::TextBox).map(|p| (id, p)));
         let link = part.and_then(|(id, _)| self.txbx_links.get(&id).copied());
+        // The colour the shape's style gives its text; the style's other references say nothing.
+        if let Some(c) = part.and_then(|(_, p)| p.body.auto_color) {
+            w.open("wps:style", &[]);
+            for tag in ["a:lnRef", "a:fillRef", "a:effectRef"] {
+                w.open(tag, &[("idx", "0")]);
+                w.empty("a:srgbClr", &[("val", "000000")]);
+                w.close(tag);
+            }
+            w.open("a:fontRef", &[("idx", "minor")]);
+            w.empty("a:srgbClr", &[("val", &c.hex())]);
+            w.close("a:fontRef");
+            w.close("wps:style");
+        }
         if let Some((n, seq)) = link.filter(|(_, seq)| *seq > 0) {
             w.empty("wps:linkedTxbx", &[("id", &n.to_string()), ("seq", &seq.to_string())]);
         } else if let Some((id, part)) = part

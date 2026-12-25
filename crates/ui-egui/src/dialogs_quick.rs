@@ -116,10 +116,9 @@ pub struct NumberingValueForm {
 }
 
 impl NumberingValueForm {
-    /// None outside a list, where there is no number to set.
+    /// None outside a numbered list, where there is no number to set.
     pub fn read(app: &WordApp) -> Option<NumberingValueForm> {
-        let s = &app.session;
-        s.doc.para_at(&s.sel.focus)?.props.numbering.filter(|n| n.num != 0)?;
+        wordcraft_engine::cmd::para::numbered_at_caret(&app.session)?;
         Some(NumberingValueForm { list: ListStart::New, value: 1 })
     }
 
@@ -206,6 +205,12 @@ impl InspectForm {
         self.found.get(field).is_some_and(|v| v.as_bool().unwrap_or_else(|| v.as_u64().is_some_and(|n| n > 0)))
     }
 
+    /// Whether there may be hidden text the inspector can't see (objects it doesn't model, table
+    /// styles).
+    pub fn unchecked(&self) -> bool {
+        self.found.get("unsupported").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+    }
+
     /// Removes one kind of content everywhere and looks again.
     pub fn remove(&mut self, app: &mut WordApp, name: &str) {
         if run(app, "file.inspect", json!({"remove": [name]}))
@@ -222,7 +227,13 @@ pub fn inspect(app: &mut WordApp, ui: &mut Ui, f: &mut InspectForm) -> bool {
         for (name, label, field) in INSPECTED {
             let found = f.has(field);
             ui.label(egui::RichText::new(tl!(label)).strong());
-            ui.label(if found { tl!("Found") } else { tl!("Nothing found") });
+            ui.label(if found {
+                tl!("Found")
+            } else if name == "hidden" && f.unchecked() {
+                tl!("Some content couldn't be checked")
+            } else {
+                tl!("Nothing found")
+            });
             if found && ui.button(tl!("Remove All")).clicked() {
                 remove = Some(name);
             }
@@ -345,6 +356,7 @@ mod tests {
 
         let mut a = app("plain");
         assert!(NumberingValueForm::read(&a).is_none());
+        assert!(a.run("para.setNumberingValue", json!({})).is_err() && a.dialog.is_none(), "no silent nothing");
         assert!(a.run("para.continueNumbering", json!({})).is_err());
     }
 
@@ -377,6 +389,35 @@ mod tests {
         f.remove(&mut a, "properties");
         assert!(!f.has("properties"));
         assert_eq!((a.session.doc.core.creator.as_str(), a.session.doc.core.title.as_str()), ("", "Plan"));
+    }
+
+    /// Everything Remove All takes away is reported first, and is gone afterwards.
+    #[test]
+    fn inspect_document_finds_all_that_it_removes() {
+        use wordcraft_doc::StoryRef;
+        let mut a = app("one\ntwo");
+        a.run("file.properties", json!({"keywords": "secret"})).unwrap();
+        a.run("insert.footer", json!({"text": "first"})).unwrap();
+        a.run("caret.set", json!({"pos": {"block": 1, "off": 0}})).unwrap();
+        a.run("layout.break", json!({"kind": "nextPage"})).unwrap();
+        a.run("review.trackChanges", json!({"value": true})).unwrap();
+        a.run("select.range", json!({"anchor": {"block": 0, "off": 0}, "focus": {"block": 0, "off": 3}})).unwrap();
+        a.run("format.bold", json!({})).unwrap();
+        let mut f = InspectForm::read(&a).unwrap();
+        for (name, field) in [("properties", "properties"), ("headers", "headers"), ("revisions", "revisions")] {
+            assert!(f.has(field), "{name}: {:?}", f.found);
+            f.remove(&mut a, name);
+            assert!(!f.has(field), "{name}: {:?}", f.found);
+        }
+        let doc = &a.session.doc;
+        assert!(
+            doc.para_paths(StoryRef::Body)
+                .iter()
+                .filter_map(|p| doc.para(StoryRef::Body, p)?.section.as_ref())
+                .all(|x| x.footers == Default::default())
+        );
+        f.found = json!({"hiddenText": false, "unsupported": [{"object": "table"}]});
+        assert!(!f.has("hiddenText") && f.unchecked());
     }
 
     #[test]

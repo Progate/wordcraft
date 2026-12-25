@@ -400,6 +400,56 @@ mod tests {
         assert!(s.run("para.continueNumbering", &json!({})).is_err());
     }
 
+    /// Items of the same list before the one continued keep their numbers.
+    #[test]
+    fn continue_numbering_leaves_the_items_before_the_previous_list() {
+        let mut s = typed(&["One", "Two", "Three", "Text", "Four"]);
+        s.run("select.all", &json!({})).unwrap();
+        s.run("para.numbering", &json!({"kind": "numbered"})).unwrap();
+        s.run("select.text", &json!({"text": "Text"})).unwrap();
+        s.run("para.numbering", &json!({"off": true})).unwrap();
+        s.run("select.text", &json!({"text": "Three"})).unwrap();
+        s.run("para.restartNumbering", &json!({})).unwrap();
+        let num = |s: &Session, i: usize| s.doc.body[i].as_para().and_then(|p| p.props.numbering).unwrap().num;
+        let (first, third) = (num(&s, 0), num(&s, 2));
+        // Restarting takes the items after it along, so the last one goes back to the first list by hand.
+        if let wordcraft_doc::Block::Para(p) = std::sync::Arc::make_mut(&mut s.doc.body[4]) {
+            p.props.numbering = p.props.numbering.map(|n| super::NumRef { num: first, ..n });
+        }
+        s.run("select.text", &json!({"text": "Four"})).unwrap();
+        s.run("para.continueNumbering", &json!({})).unwrap();
+        assert_eq!([0, 1, 2, 4].map(|i| num(&s, i)), [first, first, third, third]);
+        assert_eq!(labels(&mut s), ["1.", "2.", "1.", "2."]);
+    }
+
+    /// Bullets have no number to continue or set, and Define New Bullet never takes them off.
+    #[test]
+    fn bullets_are_not_numbered_and_defining_one_again_keeps_it() {
+        let mut s = typed(&["One", "Two"]);
+        s.run("select.text", &json!({"text": "One"})).unwrap();
+        s.run("para.numbering", &json!({})).unwrap();
+        s.run("select.text", &json!({"text": "Two"})).unwrap();
+        for _ in 0..2 {
+            s.run("para.defineBullet", &json!({"char": "●"})).unwrap();
+            assert_eq!(labels(&mut s), ["1.", "●"]);
+        }
+        assert!(s.run("para.continueNumbering", &json!({})).is_err());
+        assert!(s.run("para.setNumberingValue", &json!({"value": 3})).is_err());
+        assert_eq!(labels(&mut s), ["1.", "●"]);
+    }
+
+    #[test]
+    fn a_list_can_start_at_zero() {
+        let mut s = typed(&["One", "Two", "Three"]);
+        s.run("select.all", &json!({})).unwrap();
+        s.run("para.defineNumber", &json!({"format": "decimal", "text": "%1.", "start": 0})).unwrap();
+        assert_eq!(labels(&mut s), ["0.", "1.", "2."]);
+        s.run("para.defineNumber", &json!({"format": "decimal", "text": "%1."})).unwrap();
+        s.run("select.text", &json!({"text": "Two"})).unwrap();
+        s.run("para.setNumberingValue", &json!({"value": 0})).unwrap();
+        assert_eq!(labels(&mut s), ["1.", "0.", "1."]);
+    }
+
     /// #328: a custom three-level list numbers paragraphs 1. / 1.1. / a) and survives a save to
     /// .docx and back with every level setting.
     #[test]

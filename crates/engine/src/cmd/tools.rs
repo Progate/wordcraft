@@ -674,9 +674,10 @@ pub fn specs() -> Vec<CommandSpec> {
             }
             sel_result(s)
         })
-        .params(r#"{"value": n}"#),
+        .params(r#"{"value": n}"#)
+        .when(super::para::numbered_off),
         CommandSpec::new("para.defineBullet", "Define New Bullet", "Home › Paragraph › Bullets", |s, v| {
-            s.run("para.bullets", &json!({"kind": p::str(v, "char").unwrap_or("★")}))
+            s.run("para.bullets", &json!({"kind": p::str(v, "char").unwrap_or("★"), "toggle": false}))
         })
         .params(r#"{"char": string}"#),
         CommandSpec::new("para.defineNumber", "Define New Number Format", "Home › Paragraph › Numbering", |s, v| {
@@ -1413,15 +1414,53 @@ pub fn inspection(doc: &wordcraft_doc::Document) -> Value {
     let hidden = hidden_text(doc);
     json!({
         "comments": doc.comments.len(),
-        "revisions": doc.para_paths(StoryRef::Body).iter().filter(|p| doc.para(StoryRef::Body, p).is_some_and(|x| x.runs.iter().any(|r| r.props.ins.is_some() || r.props.del.is_some()))).count(),
-        "properties": !doc.core.creator.is_empty() || !doc.core.last_modified_by.is_empty(),
+        "revisions": revision_count(doc),
+        "properties": has_properties(&doc.core),
         "hiddenText": !hidden.is_empty(),
         "hiddenCount": hidden.len(),
         "hidden": hidden.iter().take(MAX_HIDDEN_LISTED).map(|h| h.report(doc)).collect::<Vec<_>>(),
         "truncated": hidden.len() > MAX_HIDDEN_LISTED,
         "unsupported": unsupported_hidden(doc),
-        "headers": doc.parts.values().filter(|p| matches!(p.kind, wordcraft_doc::PartKind::Header | wordcraft_doc::PartKind::Footer)).count(),
+        "headers": shown_headers(doc),
     })
+}
+
+/// The document properties the inspector removes: all the text ones but the title.
+fn has_properties(c: &wordcraft_doc::CoreProps) -> bool {
+    [&c.subject, &c.creator, &c.keywords, &c.description, &c.category, &c.last_modified_by].into_iter().any(|t| !t.is_empty())
+}
+
+/// The headers and footers in the document.
+fn header_parts(doc: &Document) -> Vec<u32> {
+    doc.parts.iter().filter(|(_, p)| matches!(p.kind, wordcraft_doc::PartKind::Header | wordcraft_doc::PartKind::Footer)).map(|(id, _)| *id).collect()
+}
+
+/// How many headers and footers the sections show (Remove Header leaves its text unused).
+fn shown_headers(doc: &Document) -> usize {
+    let breaks = doc.para_paths(StoryRef::Body);
+    let sections = breaks.iter().filter_map(|p| doc.para(StoryRef::Body, p)?.section.as_deref()).chain(std::iter::once(&doc.last_section));
+    let ids: std::collections::BTreeSet<u32> =
+        sections.flat_map(|x| [&x.headers, &x.footers]).flat_map(|h| [h.default, h.first, h.even]).flatten().collect();
+    ids.iter().filter(|id| doc.parts.contains_key(id)).count()
+}
+
+/// How many tracked changes Accept All would resolve, in every story: paragraphs with one in
+/// their text, mark, formatting or section, and tables, rows and cells with changed formatting.
+fn revision_count(doc: &Document) -> usize {
+    let changed = |p: &Paragraph| {
+        let tracked = |c: &CharProps| c.ins.is_some() || c.del.is_some() || c.fmt_change.is_some();
+        p.runs.iter().any(|r| tracked(&r.props))
+            || tracked(&p.mark)
+            || p.props.fmt_change.is_some()
+            || p.props.num_change.is_some()
+            || p.section.as_ref().is_some_and(|x| x.fmt_change.is_some())
+    };
+    let mut n = usize::from(doc.last_section.fmt_change.is_some());
+    for story in all_stories(doc) {
+        n += doc.para_paths(story).iter().filter(|p| doc.para(story, p).is_some_and(changed)).count();
+        n += doc.story(story).map_or(0, |b| super::fmt_revisions::container_changes(b, 0));
+    }
+    n
 }
 
 fn inspect_doc(s: &mut Session, v: &Value) -> CmdResult {
@@ -1444,8 +1483,8 @@ fn inspect_doc(s: &mut Session, v: &Value) -> CmdResult {
             }
             "hidden" => removed_notes = remove_hidden(&mut s.doc)?,
             "headers" => {
-                s.run("insert.removeHeader", &json!({}))?;
-                s.run("insert.removeFooter", &json!({}))?;
+                let ids = header_parts(&s.doc);
+                super::insert::strip_headers(&mut s.doc, &ids);
             }
             _ => {}
         }

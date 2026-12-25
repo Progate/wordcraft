@@ -1727,8 +1727,8 @@ mod tests {
             let (id, part) = doc.parts.iter().find(|(_, p)| p.kind == wordcraft_doc::PartKind::TextBox).unwrap();
             assert_eq!(doc.plain_text(StoryRef::Part(*id)).trim(), "Market!");
             assert_eq!(part.body.anchor, VAlign::Center);
+            assert_eq!(part.body.auto_color, Some(Rgb::WHITE));
         }
-        assert_eq!(s.doc.parts.values().filter_map(|p| p.body.auto_color).collect::<Vec<_>>(), [Rgb::WHITE]);
 
         let mut s = Session::new(wordcraft_doc::Document::new());
         s.run("insert.shape", &json!({"kind": "line"})).unwrap();
