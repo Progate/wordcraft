@@ -391,12 +391,24 @@ mod tests {
         assert_eq!((a.session.doc.core.creator.as_str(), a.session.doc.core.title.as_str()), ("", "Plan"));
     }
 
+    #[test]
+    fn inspect_document_keeps_the_headers_of_a_protected_document() {
+        let mut a = app("one");
+        a.run("insert.header", json!({"text": "kept"})).unwrap();
+        a.run("review.restrict", json!({"mode": "readOnly"})).unwrap();
+        assert!(a.run("file.inspect", json!({"remove": ["headers"]})).is_err());
+        assert!(InspectForm::read(&a).unwrap().has("headers"));
+    }
+
     /// Everything Remove All takes away is reported first, and is gone afterwards.
     #[test]
     fn inspect_document_finds_all_that_it_removes() {
         use wordcraft_doc::StoryRef;
         let mut a = app("one\ntwo");
         a.run("file.properties", json!({"keywords": "secret"})).unwrap();
+        a.session.doc.custom_props = [("Client", "secret"), ("ZOTERO_PREF_1", "style")]
+            .map(|(name, value)| wordcraft_doc::CustomProp { name: name.into(), kind: "lpwstr".into(), value: value.into() })
+            .into();
         a.run("insert.footer", json!({"text": "first"})).unwrap();
         a.run("caret.set", json!({"pos": {"block": 1, "off": 0}})).unwrap();
         a.run("layout.break", json!({"kind": "nextPage"})).unwrap();
@@ -410,12 +422,14 @@ mod tests {
             assert!(!f.has(field), "{name}: {:?}", f.found);
         }
         let doc = &a.session.doc;
+        assert_eq!(doc.custom_props.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["ZOTERO_PREF_1"]);
         assert!(
             doc.para_paths(StoryRef::Body)
                 .iter()
                 .filter_map(|p| doc.para(StoryRef::Body, p)?.section.as_ref())
                 .all(|x| x.footers == Default::default())
         );
+        assert!(doc.settings.remove_personal_info, "a save must not write the name back");
         f.found = json!({"hiddenText": false, "unsupported": [{"object": "table"}]});
         assert!(!f.has("hiddenText") && f.unchecked());
     }
