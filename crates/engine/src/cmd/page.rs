@@ -221,8 +221,29 @@ fn manual_hyphenation(s: &mut Session, v: &Value) -> CmdResult {
     Ok(best.map(|(_, v)| v).unwrap_or_else(|| json!({"done": true})))
 }
 
+/// The header or footer the caret is in, itself or in a text box there.
+pub fn header_footer_at_caret(s: &Session) -> Option<(u32, wordcraft_doc::PartKind)> {
+    use wordcraft_doc::{PartKind, StoryRef};
+    let StoryRef::Part(id) = s.sel.focus.story else { return None };
+    let kind = |id: u32| s.doc.parts.get(&id).map(|p| p.kind).filter(|k| matches!(k, PartKind::Header | PartKind::Footer));
+    if let Some(k) = kind(id) {
+        return Some((id, k));
+    }
+    let StoryRef::Part(host) = s.last_layout()?.text_box(id, s.page_hint)?.story else { return None };
+    kind(host).map(|k| (host, k))
+}
+
 fn section_of_part(s: &Session, id: u32) -> usize {
     let sections = s.doc.sections();
+    let id = header_footer_at_caret(s).map_or(id, |(host, _)| host);
+    // Sections without a header of their own show an earlier section's, so the page being edited
+    // says which section it is.
+    if let Some(page) = s.last_layout().and_then(|l| l.pages.get(s.page_hint))
+        && [page.header_story, page.footer_story].contains(&Some(id))
+        && page.section < sections.len()
+    {
+        return page.section;
+    }
     for (i, (_, sp)) in sections.iter().enumerate() {
         if [sp.headers.default, sp.headers.first, sp.headers.even, sp.footers.default, sp.footers.first, sp.footers.even].contains(&Some(id)) {
             return i;
@@ -268,6 +289,9 @@ fn selected_section_ends(s: &Session) -> Vec<usize> {
 
 /// Apply to the section(s) of the selection.
 pub(crate) fn with_sect(s: &mut Session, f: impl Fn(&mut SectionProps)) -> CmdResult {
+    if s.sel.focus.story != wordcraft_doc::StoryRef::Body {
+        s.layout();
+    }
     for block in selected_section_ends(s) {
         f(s.doc.section_mut(block));
     }

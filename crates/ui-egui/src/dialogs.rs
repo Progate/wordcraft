@@ -3535,6 +3535,12 @@ fn para_number(ui: &mut Ui, value: &mut f32, kind: ParaNumber, key: &str, mixed:
 fn para_line_spacing(ui: &mut Ui, rule: &mut String, value: &mut f32, mixed: &mut BTreeSet<String>) {
     const RULES: [(&str, &str); 3] = [("multiple", "Multiple"), ("atLeast", "At least"), ("exactly", "Exactly")];
     let blank = mixed.contains("lineSpacing");
+    if blank && rule != "multiple" {
+        // The first paragraph's rule isn't shown, so a number typed beside the blank one is lines, not
+        // that many points.
+        *rule = "multiple".to_string();
+        *value = 1.0;
+    }
     let shown = if blank { "" } else { RULES.iter().find(|(v, _)| v == rule).map_or("", |(_, l)| tl!(l)) };
     egui::ComboBox::from_id_salt("para_line_rule").selected_text(shown).show_ui(ui, |ui| {
         for (v, l) in RULES {
@@ -4551,6 +4557,37 @@ mod tests {
         h.get_by_role_and_label(egui::accesskit::Role::Button, "OK").click();
         steps(&mut h);
         assert_eq!(props(h.state()).line_spacing, Some(LineSpacing::Exactly(20.0)));
+    }
+
+    /// With different line spacings selected, a number set beside the blank rule is that many lines for
+    /// all of them, not the first paragraph's hidden "Exactly" in points.
+    #[test]
+    fn paragraph_dialog_sets_lines_over_mixed_line_spacing() {
+        use wordcraft_doc::props::LineSpacing;
+        let mut a = mixed_selection();
+        let _ = a.run("caret.docStart", json!({}));
+        let _ = a.run("para.set", json!({"props": {"lineSpacing": {"rule": "exactly", "value": 20}}}));
+        let _ = a.run("select.all", json!({}));
+        a.dialog = Dialog::open("paragraph", &mut a);
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        (0..6).for_each(|_| h.step());
+        let Some(Dialog::Paragraph { line, line_rule, mixed, .. }) = &mut h.state_mut().dialog else { panic!("no paragraph dialog") };
+        assert!(mixed.contains("lineSpacing"), "still blank");
+        assert_eq!((line_rule.as_str(), *line), ("multiple", 1.0));
+        *line = 1.5;
+        mixed.remove("lineSpacing");
+        let d = h.state_mut().dialog.take().unwrap();
+        apply_paragraph(h.state_mut(), &d);
+        for i in 0..3 {
+            assert_eq!(para_props(h.state(), i).line_spacing, Some(LineSpacing::Multiple(1.5)), "paragraph {i}");
+        }
     }
 
     #[test]

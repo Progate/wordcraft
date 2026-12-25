@@ -100,11 +100,10 @@ pub fn has_chart_selected(s: &wordcraft_engine::Session) -> bool {
     wordcraft_engine::cmd::chart::selected_chart(s).is_some()
 }
 
-/// Whether the caret is in a header or footer (so the Header & Footer tab is shown).
+/// Whether the caret is in a header or footer, or a text box in one (so the Header & Footer tab is
+/// shown).
 pub fn editing_header_footer(s: &wordcraft_engine::Session) -> bool {
-    use wordcraft_doc::PartKind;
-    let wordcraft_doc::StoryRef::Part(id) = s.sel.focus.story else { return false };
-    s.doc.parts.get(&id).is_some_and(|p| matches!(p.kind, PartKind::Header | PartKind::Footer))
+    wordcraft_engine::cmd::page::header_footer_at_caret(s).is_some()
 }
 
 /// Contextual tabs for the current selection (pure, tested).
@@ -2282,7 +2281,17 @@ fn header_footer(app: &mut WordApp, ui: &mut Ui) {
                 let mut v = pt / k;
                 ui.label(egui::RichText::new(tl!(label)).small());
                 let field = egui::DragValue::new(&mut v).speed(3.6 / k).range(0.0..=300.0 / k).measure(u).max_decimals(2);
-                if ui.add_sized(vec2(64.0, 20.0), field).changed() {
+                let r = ui.add_sized(vec2(64.0, 20.0), field);
+                // A drag runs the command every frame it moves, and is one undo step.
+                let dragging = r.id.with("changed_in_drag");
+                if !r.dragged() || r.drag_started() {
+                    ui.data_mut(|d| d.remove::<bool>(dragging));
+                }
+                if r.changed() {
+                    if ui.data(|d| d.get_temp(dragging)).unwrap_or(false) {
+                        app.session.join_next_undo();
+                    }
+                    ui.data_mut(|d| d.insert_temp(dragging, r.dragged()));
                     let _ = app.run("hf.position", json!({ key: v * k }));
                 }
                 ui.end_row();
@@ -3502,6 +3511,47 @@ mod tests {
         }
         assert_eq!(h.state().ui.tab, "Insert");
         assert!(!contextual_tabs(&h.state().session).contains(&"Header & Footer"));
+    }
+
+    /// Dragging the header's distance from the edge is one undo step per drag.
+    #[test]
+    fn dragging_the_header_position_is_one_undo_step() {
+        use egui_kittest::kittest::Queryable;
+        let mut a = crate::WordApp::new(Session::new(wordcraft_doc::Document::new()), crate::Services::default());
+        a.run("insert.editHeader", json!({})).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut crate::WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        (0..6).for_each(|_| h.step());
+        let before = h.state().session.doc.last_section.header;
+        for drag in 1..=2 {
+            let depth = h.state().session.undo_depth();
+            let at = h.get_all_by_role(egui::accesskit::Role::SpinButton).next().expect("the header's distance").rect().center();
+            h.hover_at(at);
+            h.step();
+            let button =
+                |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+            h.event(button(at, true));
+            h.step();
+            let mut seen = std::collections::BTreeSet::new();
+            for i in 1..=6 {
+                h.hover_at(at + egui::vec2(2.0 * i as f32, 0.0));
+                h.step();
+                seen.insert(h.state().session.doc.last_section.header.to_bits());
+            }
+            h.event(button(at + egui::vec2(12.0, 0.0), false));
+            (0..2).for_each(|_| h.step());
+            assert!(seen.len() > 2, "it follows the pointer");
+            assert_eq!(h.state().session.undo_depth(), depth + 1, "drag {drag}");
+        }
+        h.state_mut().run("edit.undo", json!({})).unwrap();
+        h.state_mut().run("edit.undo", json!({})).unwrap();
+        assert_eq!(h.state().session.doc.last_section.header, before);
     }
 
     #[test]

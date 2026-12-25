@@ -1817,23 +1817,25 @@ fn document_entry(doc: &Document, name: &str, gallery: &str) -> Option<usize> {
     g.iter().position(|e| e.name == name && e.gallery == gallery).or_else(|| g.iter().position(|e| e.name == name))
 }
 
+/// To the next (or previous) header, or footer when in one: the section's other ones (first page,
+/// even pages), then the neighbouring section's. Stays put at either end, as Word does.
 fn hf_nav(s: &mut Session, dir: i32) -> CmdResult {
-    let StoryRef::Part(cur) = s.sel.focus.story else { return Err(CmdError::Disabled("edit a header or footer first".into())) };
-    let mut ids: Vec<u32> = Vec::new();
-    for (_, sect) in s.doc.sections() {
-        for id in [sect.headers.default, sect.headers.first, sect.headers.even, sect.footers.default, sect.footers.first, sect.footers.even]
-            .into_iter()
-            .flatten()
-        {
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
+    let layout = s.layout();
+    let Some((_, kind)) = super::page::header_footer_at_caret(s) else {
+        return Err(CmdError::Disabled("edit a header or footer first".into()));
+    };
+    // The first page each of them is on, in page order.
+    let mut stops: Vec<(usize, usize, wordcraft_layout::HfSlot)> = Vec::new();
+    for (i, pg) in layout.pages.iter().enumerate() {
+        if !stops.iter().any(|(_, section, slot)| (*section, *slot) == (pg.section, pg.hf_slot)) {
+            stops.push((i, pg.section, pg.hf_slot));
         }
     }
-    let i = ids.iter().position(|x| *x == cur).unwrap_or(0) as i32;
-    let n = ids.len().max(1) as i32;
-    let next = ids.get(((i + dir).rem_euclid(n)) as usize).copied().unwrap_or(cur);
-    s.sel = Selection::caret(s.doc.start_of(StoryRef::Part(next)));
+    let here = layout.pages.get(s.page_hint).and_then(|pg| stops.iter().position(|(_, section, slot)| (*section, *slot) == (pg.section, pg.hf_slot)));
+    let to = here.unwrap_or(0).checked_add_signed(dir as isize).and_then(|i| stops.get(i));
+    let Some((page, ..)) = to else { return sel_result(s) };
+    let cmd = if kind == wordcraft_doc::PartKind::Header { "insert.editHeader" } else { "insert.editFooter" };
+    s.run(cmd, &json!({ "page": page }))?;
     sel_result(s)
 }
 

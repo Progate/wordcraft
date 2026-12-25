@@ -954,6 +954,8 @@ impl WordApp {
         let blank_comment = id == "review.newComment" && params.get("text").and_then(Value::as_str).unwrap_or("").is_empty();
         let r = self.execute_user(id, params);
         if let (true, Ok(v)) = (blank_comment, &r) {
+            // Focus shows no panes, so there would be nowhere to write the comment.
+            self.session.view.focus_mode = false;
             self.new_comment_focus = v.get("id").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
         }
         // A save error already on the status line is the reason to see; the refusal shows otherwise.

@@ -420,6 +420,26 @@ mod tests {
         }
     }
 
+    /// A bullet at the top of the selection has no number: the first numbered item takes it.
+    #[test]
+    fn numbers_are_set_on_the_first_numbered_item_past_a_bullet() {
+        let off = |s: &Session, id: &str| s.registry.get(id).is_some_and(|c| (c.enabled)(s).is_some());
+        for (id, params, want) in
+            [("para.setNumberingValue", json!({"value": 5}), ["•", "5.", "6."]), ("para.restartNumbering", json!({}), ["•", "1.", "2."])]
+        {
+            let mut s = typed(&["One", "Two", "Three"]);
+            s.run("select.all", &json!({})).unwrap();
+            s.run("para.numbering", &json!({"kind": "numbered"})).unwrap();
+            s.run("select.text", &json!({"text": "One"})).unwrap();
+            s.run("para.defineBullet", &json!({"char": "•"})).unwrap();
+            assert!(off(&s, id), "{id} is off on the bullet alone");
+            s.run("select.all", &json!({})).unwrap();
+            assert!(!off(&s, id), "{id}");
+            s.run(id, &params).unwrap();
+            assert_eq!(labels(&mut s), want, "{id}");
+        }
+    }
+
     /// Items of the same list before the one continued keep their numbers.
     #[test]
     fn continue_numbering_leaves_the_items_before_the_previous_list() {

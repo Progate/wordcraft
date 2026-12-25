@@ -4824,6 +4824,47 @@ mod tests {
         assert!(h.state().canvas.focused && ime.get(), "typing goes on in the page, through an input method too");
     }
 
+    /// A command that opens a dialog leaves the keyboard to the dialog.
+    #[test]
+    fn a_ribbon_command_that_opens_a_dialog_leaves_it_the_keyboard() {
+        let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
+        a.run("insert.table", json!({"rows": 2, "cols": 2})).unwrap();
+        a.canvas.want_focus = false;
+        crate::widgets::run_from_ribbon(&mut a, "table.properties", json!({}));
+        assert!(a.dialog.is_some());
+        assert!(!a.canvas.want_focus);
+    }
+
+    /// Focus shows no panes: New Comment leaves it, so the comment can be written.
+    #[test]
+    fn new_comment_leaves_focus_view() {
+        let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
+        a.run("text.insert", json!({"text": "Two tons of litter"})).unwrap();
+        a.run("select.text", json!({"text": "tons"})).unwrap();
+        a.run("view.focus", json!({"value": true})).unwrap();
+        a.canvas.want_focus = true;
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        (0..6).for_each(|_| h.step());
+        assert!(h.state().session.view.focus_mode);
+        h.state_mut().run("review.newComment", json!({})).unwrap();
+        (0..4).for_each(|_| h.step());
+        assert!(!h.state().session.view.focus_mode);
+        h.event(egui::Event::Text("Source?".into()));
+        (0..3).for_each(|_| h.step());
+        crate::panes::flush_comment_drafts(h.state_mut()).unwrap();
+        let s = &h.state().session;
+        assert_eq!(s.doc.plain_text(StoryRef::Body), "Two tons of litter");
+        let part = s.doc.comments.values().next().expect("a comment").part;
+        assert_eq!(s.doc.plain_text(StoryRef::Part(part)), "Source?");
+    }
+
     /// The Insert Table grid closes its menu on a click; the page gets the keyboard back, so the
     /// first cell takes text at once, from an input method too.
     #[test]

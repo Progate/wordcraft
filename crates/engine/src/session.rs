@@ -866,6 +866,12 @@ impl Session {
         l
     }
 
+    /// The layout last computed, which may be older than the document: for callers that only read
+    /// the session and need to know which page or section something is on.
+    pub fn last_layout(&self) -> Option<&DocLayout> {
+        self.layout.as_ref().map(|l| &*l.5)
+    }
+
     /// The recorded word while the caret and the word are as typing left them; else drops it.
     fn typing_word(&mut self) -> Option<wordcraft_layout::TypingWord> {
         let t = self.typing.as_ref()?;

@@ -160,7 +160,7 @@ pub fn specs() -> Vec<CommandSpec> {
             })
         })
         .params(r#"{"level": 0-8}"#),
-        CommandSpec::new("para.restartNumbering", "Restart at 1", "Home › Paragraph › Numbering", restart_numbering),
+        CommandSpec::new("para.restartNumbering", "Restart at 1", "Home › Paragraph › Numbering", restart_numbering).when(numbered_off),
         CommandSpec::new("para.continueNumbering", "Continue Numbering", "Home › Paragraph › Numbering", continue_numbering).when(numbered_off),
         CommandSpec::new("para.moveUp", "Move Paragraph Up", "Home › Paragraph", |s, _| move_paras(s, true))
             .key(if cfg!(target_os = "macos") { "Ctrl+Shift+Up" } else { "Alt+Shift+Up" }),
@@ -665,19 +665,19 @@ fn list(s: &mut Session, v: &Value, default: ListKind) -> CmdResult {
     put_in_list(s, num)
 }
 
-/// The first list item in the selection and its list. With several items selected, their numbers
-/// change from the first one on, whichever end the caret is at.
-pub(crate) fn first_selected_item(s: &Session) -> Option<(Pos, NumRef)> {
+/// The first item of a numbered list in the selection, and its list; bullets are passed over. With
+/// several items selected, their numbers change from the first one on, whichever end the caret is at.
+pub fn first_selected_item(s: &Session) -> Option<(Pos, NumRef)> {
     let story = s.sel.focus.story;
     super::selected_paths(s).into_iter().find_map(|path| {
-        let n = s.doc.para(story, &path)?.props.numbering.filter(|n| n.num != 0)?;
+        let n = s.doc.para(story, &path)?.props.numbering.filter(|n| is_numbered(s, n))?;
         Some((Pos::new(story, path, 0), n))
     })
 }
 
 fn restart_numbering(s: &mut Session, _: &Value) -> CmdResult {
     let Some((f, n)) = first_selected_item(s) else {
-        return Err(CmdError::Failed("not in a numbered list".into()));
+        return Err(CmdError::Failed(NOT_NUMBERED.into()));
     };
     let new = s.doc.numbering.restart(n.num).ok_or_else(|| CmdError::Failed("bad list".into()))?;
     // This paragraph and the following ones of the same list use the new instance.
@@ -707,22 +707,16 @@ fn is_numbered(s: &Session, n: &NumRef) -> bool {
     n.num != 0 && s.doc.numbering.level(n.num, n.level).is_some_and(|l| l.format != wordcraft_doc::section::NumFormat::Bullet)
 }
 
-/// The numbered list the caret's paragraph is in (`None` in a bulleted one or outside a list).
-pub fn numbered_at_caret(s: &Session) -> Option<NumRef> {
-    s.doc.para_at(&s.sel.focus)?.props.numbering.filter(|n| is_numbered(s, n))
-}
-
-/// Off unless the caret is in a numbered list.
+/// Off unless an item of a numbered list is selected (or has the caret).
 pub(crate) fn numbered_off(s: &Session) -> Option<&'static str> {
-    if numbered_at_caret(s).is_some() { None } else { Some(NOT_NUMBERED) }
+    if first_selected_item(s).is_some() { None } else { Some(NOT_NUMBERED) }
 }
 
-/// Continue Numbering: the caret's list counts on from the numbered list before it in the story,
+/// Continue Numbering: the first selected item's list counts on from the numbered list before it in the story,
 /// with that list's number format. Bullets in between are passed over, and so is a list that would
 /// turn one of the moved numbers into a bullet.
 fn continue_numbering(s: &mut Session, _: &Value) -> CmdResult {
-    let f = s.sel.focus.clone();
-    let Some(n) = numbered_at_caret(s) else {
+    let Some((f, n)) = first_selected_item(s) else {
         return Err(CmdError::Failed(NOT_NUMBERED.into()));
     };
     let items: Vec<_> = s
