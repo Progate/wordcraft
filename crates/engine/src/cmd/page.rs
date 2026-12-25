@@ -238,20 +238,36 @@ pub fn header_footer_at_caret(s: &Session) -> Option<(u32, wordcraft_doc::PartKi
     kind(host).map(|k| (host, k))
 }
 
+/// [`header_footer_at_caret`] with the layout up to date and `page_hint` on a page that shows it: a
+/// caret put there by position leaves the hint where it was.
+pub(crate) fn header_footer_on_page(s: &mut Session) -> Option<(u32, wordcraft_doc::PartKind)> {
+    let layout = s.layout();
+    let at = header_footer_at_caret(s);
+    if let Some((id, _)) = at {
+        let shows = |pg: &wordcraft_layout::Page| [pg.header_story, pg.footer_story].contains(&Some(id));
+        if !layout.pages.get(s.page_hint).is_some_and(shows)
+            && let Some(page) = layout.pages.iter().position(shows)
+        {
+            s.page_hint = page;
+        }
+    }
+    at
+}
+
 /// Runs `change`, which may give the page another header. A caret in the page's header (or footer)
 /// goes to the one it now has, an empty one if need be, as in Word: not left in one the page no
 /// longer shows.
 fn keep_editing_the_page(s: &mut Session, change: impl FnOnce(&mut Session) -> CmdResult) -> CmdResult {
-    s.layout();
-    let editing = header_footer_at_caret(s);
+    let editing = header_footer_on_page(s);
     let r = change(s)?;
     let Some((id, kind)) = editing else { return Ok(r) };
     s.touch();
     let header = kind == wordcraft_doc::PartKind::Header;
     let shown = s.layout().pages.get(s.page_hint).map(|pg| if header { pg.header_story } else { pg.footer_story });
     if shown.is_some_and(|shown| shown != Some(id)) {
-        let page = s.page_hint;
-        s.run(if header { "insert.editHeader" } else { "insert.editFooter" }, &json!({ "page": page }))?;
+        // Part of this command's undo step, not a command of its own.
+        let id = super::insert::page_hf_part(s, s.page_hint, header)?;
+        s.sel = crate::Selection::caret(s.doc.end_of(wordcraft_doc::StoryRef::Part(id)));
     }
     Ok(r)
 }
@@ -312,9 +328,7 @@ fn selected_section_ends(s: &Session) -> Vec<usize> {
 
 /// Apply to the section(s) of the selection.
 pub(crate) fn with_sect(s: &mut Session, f: impl Fn(&mut SectionProps)) -> CmdResult {
-    if s.sel.focus.story != wordcraft_doc::StoryRef::Body {
-        s.layout();
-    }
+    header_footer_on_page(s);
     for block in selected_section_ends(s) {
         f(s.doc.section_mut(block));
     }

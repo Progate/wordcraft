@@ -209,9 +209,10 @@ pub(crate) fn bg(ui: &Ui, r: Rect, resp: &Response, checked: bool, t: &Tokens) {
 pub(crate) fn run_from_ribbon(app: &mut WordApp, id: &str, params: Value) {
     let dialog = |app: &WordApp| app.dialog.as_ref().map(crate::dialogs::Dialog::name);
     let before = dialog(app);
+    let asks = crate::input_dialog(id, &params).is_some();
     let _ = app.run(id, params);
     // A dialog that was open already may stay so while the page is used.
-    let opened = dialog(app).is_some_and(|d| before != Some(d));
+    let opened = dialog(app).is_some_and(|d| asks || before != Some(d));
     if !id.starts_with("ui.") && !opened {
         app.canvas.want_focus = true;
     }

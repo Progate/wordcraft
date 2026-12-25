@@ -1821,10 +1821,10 @@ fn document_entry(doc: &Document, name: &str, gallery: &str) -> Option<usize> {
 /// even pages), then the neighbouring section's. Pages that show none are passed over, and it stays
 /// put at either end.
 fn hf_nav(s: &mut Session, dir: isize) -> CmdResult {
-    let layout = s.layout();
-    let Some((_, kind)) = super::page::header_footer_at_caret(s) else {
+    let Some((_, kind)) = super::page::header_footer_on_page(s) else {
         return Err(CmdError::Disabled("edit a header or footer first".into()));
     };
+    let layout = s.layout();
     let shown = |pg: &wordcraft_layout::Page| {
         let id = if kind == wordcraft_doc::PartKind::Header { pg.header_story } else { pg.footer_story };
         id.filter(|id| s.doc.parts.contains_key(id))

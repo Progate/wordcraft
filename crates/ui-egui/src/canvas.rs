@@ -4835,6 +4835,8 @@ mod tests {
         crate::widgets::run_from_ribbon(&mut a, "table.properties", json!({}));
         assert!(a.dialog.is_some());
         assert!(!a.canvas.want_focus);
+        crate::widgets::run_from_ribbon(&mut a, "table.properties", json!({}));
+        assert!(!a.canvas.want_focus, "opened again");
         crate::widgets::run_from_ribbon(&mut a, "format.bold", json!({}));
         assert!(a.dialog.is_some() && a.canvas.want_focus, "a command used beside an open dialog hands the keyboard to the page");
     }
