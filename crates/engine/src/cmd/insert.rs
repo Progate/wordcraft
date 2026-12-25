@@ -566,6 +566,12 @@ fn leave_removed(s: &mut Session, kind: PartKind) {
 /// inserted on page 1 is the one page 1 shows (#2826).
 fn hf_part(s: &mut Session, header: bool) -> u32 {
     let layout = s.layout();
+    // From a header or footer, it is the one the page shows, which may be an earlier section's.
+    if super::page::header_footer_at_caret(s).is_some()
+        && let Ok(Some(id)) = shown_hf(s, s.page_hint, header)
+    {
+        return id;
+    }
     let section = super::page::section_index_of_focus(s);
     let block = s.doc.sections().get(section).map_or(0, |(end, _)| *end);
     let page = if s.sel.focus.story == StoryRef::Body { layout.page_of(&s.sel.focus) } else { Some(s.page_hint) };
@@ -1016,6 +1022,37 @@ mod tests {
         assert_eq!(s.layout().pages[1].footer_story, Some(foot));
     }
 
+    /// An option that gives the page another header goes to that one, so the next option is still
+    /// about the same section.
+    #[test]
+    fn header_options_go_on_with_the_same_page() {
+        let (mut s, top) = two_sections();
+        s.run("insert.editHeader", &json!({"page": 1})).unwrap();
+        let title = |s: &Session| s.doc.sections().iter().map(|(_, x)| x.title_page).collect::<Vec<_>>();
+        s.run("layout.differentFirstPage", &json!({})).unwrap();
+        assert_eq!(title(&s), [false, true]);
+        assert_ne!(s.sel.focus.story, StoryRef::Part(top), "in the page's own first-page header");
+        s.run("layout.differentFirstPage", &json!({})).unwrap();
+        assert_eq!(title(&s), [false, false]);
+        assert_eq!(s.sel.focus.story, StoryRef::Part(top));
+        s.run("layout.differentOddEven", &json!({"value": true})).unwrap();
+        s.run("layout.differentFirstPage", &json!({"value": true})).unwrap();
+        assert_eq!(title(&s), [false, true]);
+        s.run("insert.closeHeader", &json!({})).unwrap();
+        assert_eq!(s.doc.parts.values().filter(|p| p.kind == PartKind::Header).count(), 1, "no empty header left behind");
+    }
+
+    /// A preset chosen in a header an earlier section made changes that header, for both.
+    #[test]
+    fn a_preset_in_an_inherited_header_changes_it_for_both_sections() {
+        let (mut s, top) = two_sections();
+        s.run("insert.editHeader", &json!({"page": 1})).unwrap();
+        s.run("insert.header", &json!({"text": "New"})).unwrap();
+        assert_eq!(s.sel.focus.story, StoryRef::Part(top));
+        assert_eq!(s.doc.plain_text(StoryRef::Part(top)), "New");
+        assert_eq!(s.layout().pages.iter().map(|p| p.header_story).collect::<Vec<_>>(), [Some(top); 2]);
+    }
+
     #[test]
     fn removing_the_header_being_edited_puts_the_caret_in_the_body() {
         let (mut s, top) = two_sections();
@@ -1047,6 +1084,13 @@ mod tests {
             seen.push(page);
         }
         assert_eq!(seen, [1, 2, 2, 1, 0, 0]);
+        let depth = s.undo_depth();
+        s.run("insert.editFooter", &json!({"page": 0})).unwrap();
+        for (cmd, page) in [("hf.next", 2), ("hf.next", 2), ("hf.previous", 0)] {
+            s.run(cmd, &json!({})).unwrap();
+            assert_eq!(s.page_hint, page, "page 1 has no first-page footer to go to");
+        }
+        assert_eq!(s.undo_depth(), depth, "going there changes nothing");
         s.run("insert.closeHeader", &json!({})).unwrap();
         assert!(s.run("hf.next", &json!({})).is_err());
     }

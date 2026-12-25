@@ -207,8 +207,12 @@ pub(crate) fn bg(ui: &Ui, r: Rect, resp: &Response, checked: bool, t: &Tokens) {
 /// continues without another click, as in Word (#686). Interface commands (`ui.*`) open dialogs,
 /// panes and tabs that take focus themselves, so they keep it; so does a dialog another command opened.
 pub(crate) fn run_from_ribbon(app: &mut WordApp, id: &str, params: Value) {
+    let dialog = |app: &WordApp| app.dialog.as_ref().map(crate::dialogs::Dialog::name);
+    let before = dialog(app);
     let _ = app.run(id, params);
-    if !id.starts_with("ui.") && app.dialog.is_none() {
+    // A dialog that was open already may stay so while the page is used.
+    let opened = dialog(app).is_some_and(|d| before != Some(d));
+    if !id.starts_with("ui.") && !opened {
         app.canvas.want_focus = true;
     }
 }

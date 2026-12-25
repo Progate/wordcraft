@@ -4334,7 +4334,7 @@ mod tests {
         assert_eq!(h.state().session.doc.plain_text(footer), "Page foot");
     }
 
-    /// #2826: editing the default header, then turning on Different First Page: a double-click in
+    /// #2826: editing the default header on page 2 with Different First Page on: a double-click in
     /// page 1's top margin goes into page 1's own (new) header, and typing lands there.
     #[test]
     fn double_click_reaches_the_first_page_header_from_another_header() {
@@ -4342,9 +4342,11 @@ mod tests {
         let mut a = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Default::default());
         a.run("text.insert", json!({"text": "Body text"})).unwrap();
         a.run("view.commentsPane", json!({"value": false})).unwrap();
+        a.run("insert.pageBreak", json!({})).unwrap();
+        a.run("text.insert", json!({"text": "More"})).unwrap();
+        a.run("layout.differentFirstPage", json!({"value": true})).unwrap();
         a.run("insert.header", json!({"text": "Head"})).unwrap();
         let head = a.session.sel.focus.story;
-        a.run("layout.differentFirstPage", json!({"value": true})).unwrap();
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 2200.0)).with_step_dt(1.0 / 60.0).build_ui_state(
             |ui, app: &mut WordApp| {
                 let ctx = ui.ctx().clone();
@@ -4833,6 +4835,8 @@ mod tests {
         crate::widgets::run_from_ribbon(&mut a, "table.properties", json!({}));
         assert!(a.dialog.is_some());
         assert!(!a.canvas.want_focus);
+        crate::widgets::run_from_ribbon(&mut a, "format.bold", json!({}));
+        assert!(a.dialog.is_some() && a.canvas.want_focus, "a command used beside an open dialog hands the keyboard to the page");
     }
 
     /// Focus shows no panes: New Comment leaves it, so the comment can be written.

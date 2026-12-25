@@ -63,12 +63,17 @@ pub fn specs() -> Vec<CommandSpec> {
             r#"{"value"?: "horizontal|down|up"} (also lrTb|tbRl|btLr; down: rotate all text 90°, lines top to bottom stacking right to left; up: 270°; default: the next after the current). In a table cell it turns the selected cells, in a text box the box; anywhere else the section(s) of the selection"#,
         ),
         CommandSpec::new("layout.differentFirstPage", "Different First Page", "Header & Footer › Options", |s, v| {
-            let on = p::bool(v, "value").unwrap_or(!sect(s).title_page);
-            with_sect(s, |x| x.title_page = on)
+            keep_editing_the_page(s, |s| {
+                let on = p::bool(v, "value").unwrap_or(!sect(s).title_page);
+                with_sect(s, |x| x.title_page = on)
+            })
         }),
         CommandSpec::new("layout.differentOddEven", "Different Odd & Even Pages", "Header & Footer › Options", |s, v| {
-            s.doc.settings.even_odd_headers = p::bool(v, "value").unwrap_or(!s.doc.settings.even_odd_headers);
-            sel_result(s)
+            let on = p::bool(v, "value").unwrap_or(!s.doc.settings.even_odd_headers);
+            keep_editing_the_page(s, |s| {
+                s.doc.settings.even_odd_headers = on;
+                sel_result(s)
+            })
         }),
         CommandSpec::new("layout.pageNumberFormat", "Format Page Numbers", "Insert › Header & Footer › Page Number", |s, v| {
             let fmt = p::str(v, "format").map(wordcraft_doc::section::NumFormat::from_ooxml);
@@ -231,6 +236,24 @@ pub fn header_footer_at_caret(s: &Session) -> Option<(u32, wordcraft_doc::PartKi
     }
     let StoryRef::Part(host) = s.last_layout()?.text_box(id, s.page_hint)?.story else { return None };
     kind(host).map(|k| (host, k))
+}
+
+/// Runs `change`, which may give the page another header. A caret in the page's header (or footer)
+/// goes to the one it now has, an empty one if need be, as in Word: not left in one the page no
+/// longer shows.
+fn keep_editing_the_page(s: &mut Session, change: impl FnOnce(&mut Session) -> CmdResult) -> CmdResult {
+    s.layout();
+    let editing = header_footer_at_caret(s);
+    let r = change(s)?;
+    let Some((id, kind)) = editing else { return Ok(r) };
+    s.touch();
+    let header = kind == wordcraft_doc::PartKind::Header;
+    let shown = s.layout().pages.get(s.page_hint).map(|pg| if header { pg.header_story } else { pg.footer_story });
+    if shown.is_some_and(|shown| shown != Some(id)) {
+        let page = s.page_hint;
+        s.run(if header { "insert.editHeader" } else { "insert.editFooter" }, &json!({ "page": page }))?;
+    }
+    Ok(r)
 }
 
 fn section_of_part(s: &Session, id: u32) -> usize {
