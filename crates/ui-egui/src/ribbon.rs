@@ -2280,7 +2280,9 @@ fn header_footer(app: &mut WordApp, ui: &mut Ui) {
             for (label, key, pt) in [("Header", "header", sect.header), ("Footer", "footer", sect.footer)] {
                 let mut v = pt / k;
                 ui.label(egui::RichText::new(tl!(label)).small());
-                let field = egui::DragValue::new(&mut v).speed(3.6 / k).range(0.0..=300.0 / k).measure(u).max_decimals(2);
+                // A distance from the document past the range stays until it is changed
+                let field =
+                    egui::DragValue::new(&mut v).speed(3.6 / k).range(0.0..=300.0 / k).clamp_existing_to_range(false).measure(u).max_decimals(2);
                 let r = ui.add_sized(vec2(64.0, 20.0), field);
                 // A drag runs the command every frame it moves, and is one undo step.
                 let dragging = r.id.with("changed_in_drag");
@@ -3511,6 +3513,27 @@ mod tests {
         }
         assert_eq!(h.state().ui.tab, "Insert");
         assert!(!contextual_tabs(&h.state().session).contains(&"Header & Footer"));
+    }
+
+    /// Showing the tab changes nothing, also where the document's distance is past the box's range.
+    #[test]
+    fn showing_the_header_position_leaves_the_document_as_it_was() {
+        let mut a = crate::WordApp::new(Session::new(wordcraft_doc::Document::new()), crate::Services::default());
+        a.session.doc.last_section.header = 360.0;
+        a.run("insert.editHeader", json!({})).unwrap();
+        let depth = a.session.undo_depth();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+            |ui, app: &mut crate::WordApp| {
+                let ctx = ui.ctx().clone();
+                app.logic(&ctx);
+                app.ui(ui);
+            },
+            a,
+        );
+        (0..6).for_each(|_| h.step());
+        assert_eq!(h.state().ui.tab, "Header & Footer");
+        assert_eq!(h.state().session.doc.last_section.header, 360.0);
+        assert_eq!(h.state().session.undo_depth(), depth);
     }
 
     /// Dragging the header's distance from the edge is one undo step per drag.
